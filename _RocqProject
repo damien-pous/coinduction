@@ -7,7 +7,6 @@
 
 theories/lattice.v
 theories/tower.v
-theories/companion.v
 theories/rel.v
 theories/tactics.v
 theories/tests.v

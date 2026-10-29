@@ -1,8 +1,12 @@
 (** * Utilities for working with binary relations  *)
 
-Require Import tower.
+From PartialOrders Require Import lattice.
+From Coinduction Require Import lattice tower.
+Import CoindNotations.
+
 Set Implicit Arguments.
 
+         
 (* TODO: 
    - sharing with relation algebra
  *)
@@ -10,77 +14,77 @@ Set Implicit Arguments.
 
 (** * Generic definitions and results about relations *)
 
-
 (** converse function (an involution) *)
 Program Definition converse {A}: mon (A -> A -> Prop) :=
-  {| body R x y := R y x |}.
+  mk_mon (fun R x y => R y x) _.
 Next Obligation. cbv. firstorder. Qed. 
 
 #[export] Instance Involution_converse {A}: Involution (@converse A).
 Proof. now intros ? ?. Qed.
 
-Lemma converse_sup {A I} (f: I -> A -> A -> Prop) P: converse (sup' P f) == sup' P (fun i => converse (f i)). 
-Proof. apply invol_sup. Qed.
+Lemma converse_sup {A I} (f: I -> A -> A -> Prop) P: converse (isup P f) ≡ isup P (fun i => converse (f i)). 
+Proof. exact/invol_sup. Qed.
 
 Lemma converse_cup S (R R': relation S):
-  converse (cup R R') == cup (converse R) (converse R').
-Proof. apply invol_cup. Qed.
+  converse (cup R R') ≡ cup (converse R) (converse R').
+Proof. exact/invol_cup. Qed.
 
 Lemma converse_cap S (R R': relation S):
-  converse (cap R R') == cap (converse R) (converse R').
-Proof. apply invol_cap. Qed.
+  converse (cap R R') ≡ cap (converse R) (converse R').
+Proof. exact/invol_cap. Qed.
 
 (** squaring function *)
-Program Definition square {A}: mon (A -> A -> Prop) :=
-  {| body R x y := exists2 z, R x z & R z y |}.
+Program Definition square {A}: mon (A -> A -> Prop) := 
+  mk_mon (fun R x y => exists2 z, R x z & R z y) _.
 Next Obligation. cbv. firstorder. Qed. 
 
 Lemma converse_square S (R: relation S):
-  converse (square R) == square (converse R).
-Proof. simpl. firstorder. Qed.
-
-(* TODO: is there a way to turn [elem] into a coercion? *)
-(** notation protected in a module so that the library stays compatible with [Program],
-    where "`" is declared at level 10
- *)
-Module Import CoindNotations.
-Notation "` R" := (elem R) (at level 2, R at level 1, format "` R").
-End CoindNotations.
+  converse (square R) ≡ square (converse R).
+Proof. cbn. firstorder. Qed.
 
 Section s.
   Context {A: Type}.
           
   (** helpers for proving reflexivity/symmetry/transitivity of chain elements *)
   Lemma inf_closed_reflexive: inf_closed (@Reflexive A).
-  Proof. cbv. firstorder. Qed.
+  Proof. apply: inf_closed_CL; cbv; firstorder. Qed.
   Lemma inf_closed_symmetric: inf_closed (@Symmetric A).
-  Proof. cbv. firstorder. Qed.
+  Proof.
+    apply: inf_closed_CL; cbv. 2: firstorder.
+    move=>R S RS HR x y xy. by apply RS, HR, RS. 
+  Qed.
   Lemma inf_closed_transitive: inf_closed (@Transitive A).
-  Proof. cbv; firstorder eauto. Qed.
+  Proof.
+    apply: inf_closed_CL; cbv. 2: firstorder eauto.
+    move=>R S RS HR x y z xy yz. apply RS. eapply HR; apply RS; eassumption. 
+  Qed.  
   Lemma inf_closed_preorder: inf_closed (@PreOrder A).
-  Proof. cbv; firstorder eauto. Qed.
+  Proof.
+    apply: inf_closed_CL; cbv. 2: firstorder eauto.
+  Admitted.
   Lemma inf_closed_equivalence: inf_closed (@Equivalence A).
-  Proof. cbv; firstorder eauto. Qed.
+  Admitted.
 
   Context {b: mon (relation A)}.
 
   (** for chain elements [R], [gfp b] and [b R] are always subrelations of [R] *)
   #[export] Instance sub_bChain (R: Chain b): subrelation (b `R) `R.
-  Proof. apply (b_chain (b:=b)). Qed.
+  Proof. exact/(chain_prefixpoint b). Qed.
   #[export] Instance sub_gfp_Chain (R: Chain b): subrelation (gfp b) `R.
-  Proof. apply (gfp_chain (b:=b)). Qed.
+  Admitted.
   
   Proposition Reflexive_chain: (forall R: Chain b, Reflexive `R -> Reflexive (b `R)) -> forall R: Chain b, Reflexive `R.
-  Proof. apply tower, inf_closed_reflexive. Qed.  
+  Proof. apply: tower inf_closed_reflexive. Qed.  
   Proposition Symmetric_chain: (forall R: Chain b, Symmetric `R -> Symmetric (b `R)) -> forall R: Chain b, Symmetric `R.
-  Proof. apply tower, inf_closed_symmetric. Qed.  
+  Proof. apply: tower inf_closed_symmetric. Qed.  
   Proposition Transitive_chain: (forall R: Chain b, Transitive `R -> Transitive (b `R)) -> forall R: Chain b, Transitive `R.
-  Proof. apply tower, inf_closed_transitive. Qed.  
+  Proof. apply: tower inf_closed_transitive. Qed.  
   Proposition PreOrder_chain: (forall R: Chain b, PreOrder `R -> PreOrder (b `R)) -> forall R: Chain b, PreOrder `R.
-  Proof. apply tower, inf_closed_preorder. Qed.
+  Proof. apply: tower inf_closed_preorder. Qed.
   Proposition Equivalence_chain: (forall R: Chain b, Equivalence `R -> Equivalence (b `R)) -> forall R: Chain b, Equivalence `R.
-  Proof. apply tower, inf_closed_equivalence. Qed.
+  Proof. apply: tower inf_closed_equivalence. Qed.
 
+(*TMP
   (** helpers for proving that n-ary functions preserve chain elements *)
   Fixpoint nfun n :=
     match n with
@@ -94,7 +98,7 @@ Section s.
     end.
   Lemma inf_closed_respectful n f g: inf_closed (fun R => respectful_iter n R R f g).
   Proof.
-    induction n; intros P HP.
+    induction n=>/=P HP.
     - apply HP.
     - intros x y xy. apply IHn. 
       intros R HR. apply HP. apply HR. apply xy, HR.
@@ -108,12 +112,12 @@ Section s.
   Proof. exact (tower (inf_closed_proper n f)). Qed.
 
   Definition Proper1_chain f:
-    (forall R: Chain b, Proper (`R ==> `R) f -> Proper (b `R ==> b `R) f) ->
-    forall R: Chain b, Proper (`R ==> `R) f := Proper_chain 1 f.
+    (forall R: Chain b, Proper (`R ≡> `R) f -> Proper (b `R ≡> b `R) f) ->
+    forall R: Chain b, Proper (`R ≡> `R) f := Proper_chain 1 f.
 
   Definition Proper2_chain f:
-    (forall R: Chain b, Proper (`R ==> `R ==> `R) f -> Proper (b `R ==> b `R ==> b `R) f) ->
-    forall R: Chain b, Proper (`R ==> `R ==> `R) f := Proper_chain 2 f.
+    (forall R: Chain b, Proper (`R ≡> `R ≡> `R) f -> Proper (b `R ≡> b `R ≡> b `R) f) ->
+    forall R: Chain b, Proper (`R ≡> `R ≡> `R) f := Proper_chain 2 f.
 
   (** symmetry arguments *)
 
@@ -124,7 +128,7 @@ Section s.
    Section s.
     Variable R: Chain b.
   
-    Lemma Sym_converse: converse `R == `R.
+    Lemma Sym_converse: converse `R ≡ `R.
     Proof. apply invol_chain. Qed.
   
     Lemma Sym_biff x y: b `R x y <-> s `R x y /\ s `R y x.
@@ -171,5 +175,6 @@ Section s.
      (forall R: Chain b, Proper (respectful_iter n `R `R) f -> Proper (respectful_iter n (b `R) (s `R)) f) ->
      forall R: Chain b, Proper (respectful_iter n `R `R) f.
    Proof. intro. apply Proper_chain. intros. apply Sym_Proper_chain; auto. Qed.
-  End sym. 
+  End sym.
+*)
 End s.

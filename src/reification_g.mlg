@@ -15,8 +15,8 @@ open Reification
 }
 
 TACTIC EXTEND coinduction_reify
-| [ "apply_by_symmetry" ident(r) ] -> { Goal.enter (apply r `By_symmetry) }
-| [ "apply_ptower" ident(r) constr(n) ] -> { Goal.enter (apply r (`PTower(n))) }
+| [ "apply_by_symmetry" constr(b) ident(r) ] -> { Goal.enter (apply b r `By_symmetry) }
+| [ "apply_ptower" constr(b) ident(r) constr(n) ] -> { Goal.enter (apply b r (`PTower(n))) }
 END
 
 TACTIC EXTEND coinduction_abstract

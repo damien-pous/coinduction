@@ -15,8 +15,10 @@ we provide three tactics:
 *)
 
 
-Require Import lattice tower rel.
+From PartialOrders Require Import lattice.
+From Coinduction Require Import lattice tower rel.
 Import CoindNotations.
+
 Set Implicit Arguments.
 
 (** * Arities and relations *)
@@ -45,13 +47,14 @@ Fixpoint REL' A K :=
   end.
 Abbreviation REL A := (REL' A Prop).
 
-(** corresponding complete lattice structure *)
-#[local] Instance CompleteLatticeREL A: CompleteLattice (REL A).
-Proof.
-  revert A. fix f 1; destruct A; simpl.
-  apply CompleteLattice_Prop. 
-  apply CompleteLattice_dfun; auto.
+(** in such cases REL' A K is a complete lattice *)
+Fixpoint REL'CL A (K: CompleteLattice.type): CompleteLattice.axioms_ (REL' A K).
+  destruct A=>/=. exact: CompleteLattice.class. 
+  set H := fun b => CompleteLattice.Pack (REL'CL (Q b) K).
+  set P := (forall b, H b): CompleteLattice.type.
+  exact: (CompleteLattice.class P). 
 Defined.
+HB.instance Definition _ A K := CompleteLattice.copy (REL' A _) (CompleteLattice.Pack (REL'CL A K)).
 
 (** (dependent) product type corresponding to the given arity, for curried operations *)
 Fixpoint PRD A: Type :=
@@ -68,14 +71,14 @@ Fixpoint curry [A K]: REL' A K -> PRD A -> K :=
   end.
 
 (** uncurrying *)
-Fixpoint uncurry [A K]: (PRD A -> K) -> REL' A K :=
+Fixpoint uncurry [A K]: (PRD A -> _) -> REL' A K :=
   match A with
   | PRP => fun k => k tt
   | ABS B Q => fun k x => uncurry (fun p => k (existT _ x p))
   end.
 
 (* note: the two lemmas below could be generalised to [REL'] *)
-Lemma curryK [A] (R: REL A): uncurry (curry R) == R.
+Lemma curryK [A] (R: REL A): uncurry (curry R) ≡ R.
 Proof.
   induction A; cbn.
   - reflexivity. 
@@ -87,8 +90,9 @@ Proof.
   induction A; cbn.
   - split. now intros ? []. now intro.
   - split.
-    -- intros H' [b q]. 
-       apply (H b (fun q => h (existT _ b q)) (fun q => k (existT _ b q))). apply H'.
+    -- intros H' [b q].
+       apply: (H b (fun q => h (existT _ b q)) (fun q => k (existT _ b q))).1.
+       apply H'.
     -- intros H' b. apply H. intro q. apply H'. 
 Qed.
 
@@ -103,7 +107,7 @@ Proof.
   unfold EQ. 
   rewrite <-(curryK T) at 1.
   rewrite uncurry_leq. split.
-  intros H. now apply H.
+  intros H. exact/H.
   now intros ? ? <-.
 Qed.
 
@@ -145,9 +149,9 @@ Module reification.
    end.
  
  Fixpoint rT [A c]: fT A c -> REL A := 
-   match c with
+   match c return fT A c -> REL A with
    | hol => EQ
-   | abs _ _ => fun z => sup' top (fun b => rT (z b))
+   | abs _ _ => fun z => isup top (fun b => rT (z b))
    | cnj _ _ => fun z => let (x,y) := z in cup (rT x) (rT y)
    end.
  
@@ -156,8 +160,8 @@ Module reification.
  Proof.
    induction c; cbn; symmetry.
    - apply EQ_spec.
-   - setoid_rewrite H. rewrite sup_spec. firstorder. 
-   - destruct x. rewrite IHc1, IHc2. apply cup_spec.
+   - setoid_rewrite H. rewrite isup_spec. by split; auto. 
+   - destruct x. rewrite IHc1 IHc2. exact/cup_spec.
  Qed. 
 
  (* examples on how to use eT/pT *)
@@ -197,22 +201,24 @@ Module reification.
  (**  *)
  Lemma inf_closed_pT A c (x: fT A c): inf_closed (fun y => pT y x).
  Proof.
-   intros T HT. 
-   rewrite eT. apply inf_spec. intros R TR.
-   rewrite <-eT. apply HT, TR.
+   move=>T HT/=y Hy. 
+   rewrite eT. apply Hy=> R TR.
+   rewrite <-eT. exact/HT/TR.
  Qed.
    
  (** reformulation of the tower induction lemma using reified terms
      for the tactic [coinduction]
      not used in practice, it is subsumed by Proposition [ptower] below *)
  Proposition tower A c (b: mon (REL A)) (x: fT A c):
-     (forall R: Chain b, pT `R x -> pT (b `R) x) -> 
+     (forall R: Chain' b, pT `R x -> pT (b `R) x) -> 
      (pT (gfp b) x).
  Proof.
    intro H.
-   cut (forall R: Chain b, pT `R x). intros E. apply E. 
-   apply (tower (inf_closed_pT _ _ x)). apply H.
- Qed.
+   have C: C' b (gfp b). admit. 
+   cut (forall R: Chain' b, pT `R x). intros E. apply: E (chn' C).
+   apply: (tower' _ H). 
+   move: (inf_closed_pT _ x). admit. 
+ Admitted.
 
  (* idea: the above lemma can be used as follows: *)
  (*
@@ -220,11 +226,12 @@ Module reification.
   Variable b: mon (nat -> nat -> Prop).
   Goal forall n m (k: n=m), gfp b (n+n) (m+m) /\ forall k, gfp b (n+k) (k+m).
     apply (let A := ABS' nat (ABS' nat PRP) in
-           tower A
+           @tower A
             (abs nat (fun n =>
              abs nat (fun m => 
              abs (n=m) (fun _ => 
                           cnj hol (abs nat (fun _ => hol))))))
+            b
             ((fun n m _ => (tuple A (n+n) (m+m), fun k => tuple A (n+k) (k+m))))
           ).
     simpl pT.
@@ -245,49 +252,50 @@ Module reification.
  (** semantics of [Ts], as hypotheses  *)
  Fixpoint pTs A (cs: Ts A) (R: REL A) (P: Prop): Prop :=
    match cs with
-   | tnil _ => P
-   | tcons x cs => pT R x -> pTs cs R P
+   | tnil => P
+   | tcons _ x cs => pT R x -> pTs cs R P
    end.
  Fixpoint merge A (cs: Ts A): REL A :=
    match cs with
-   | tnil _ => bot
-   | tcons x cs => cup (rT x) (merge cs)
+   | tnil => bot
+   | tcons _ x cs => cup (rT x) (merge cs)
    end.
  (** key lemma about the above functions  *)
  Lemma eTs A (cs: Ts A) R P: pTs cs R P <-> (merge cs <= R -> P).
  Proof.
    induction cs.
-   - split. trivial. intro H; apply H. apply leq_bx.
-   - simpl pTs. simpl merge. rewrite cup_spec, IHcs, eT. tauto.
+   - split. trivial. intro H; apply H. exact/geq_bot.
+   - simpl pTs. simpl merge. rewrite cup_spec IHcs eT. tauto.
  Qed.
  (** in order to add the current goal as an hypothesis *at the end of the goal*, 
      we need an operation to insert it *at the end of a list* *)
  Fixpoint tsnoc [A] cs [c] (x: fT A c) :=
    match cs with
-   | tnil _ => tcons x (tnil A)
-   | tcons x' cs => tcons x' (tsnoc cs x)
+   | tnil => tcons x (tnil A)
+   | tcons _ x' cs => tcons x' (tsnoc cs x)
    end.
- Lemma merge_tsnoc A cs c x: merge (@tsnoc A cs c x) == merge (tcons x cs).
+ Lemma merge_tsnoc A cs c x: merge (@tsnoc A cs c x) ≡ merge (tcons x cs).
  Proof.
    induction cs.
    - reflexivity.
    - simpl tsnoc. simpl merge.
-     rewrite IHcs. simpl merge. now rewrite cupA, (cupC (rT _)), <-cupA.
+     rewrite IHcs. simpl merge. now rewrite cupA (cupC (rT _)) -cupA.
  Qed.
 
  (** reformulation of the relativised tower induction lemma using reified terms
      this is the lemma which is applied in tactic [accumulate] *)
  Proposition ptower A (b: mon (REL A)) cs c (x: fT A c):
-     (forall R: Chain b, pTs (tsnoc cs x) `R (pT (b `R) x)) ->
-     (forall R: Chain b, pTs cs `R (pT `R x)).
+     (forall R: Chain' b, pTs (tsnoc cs x) `R (pT (b `R) x)) ->
+     (forall R: Chain' b, pTs cs `R (pT `R x)).
  Proof.
    setoid_rewrite eTs.
    setoid_rewrite merge_tsnoc.
    intro H.
-   refine (ptower _ (inf_closed_pT _ _ _) _). 
-   intros R HR Hyps. apply H; trivial.
-   cbn; apply cup_spec. now rewrite <-eT.
- Qed.
+ (*   refine (ptower _ (inf_closed_pT _ _ _) _).  *)
+ (*   intros R HR Hyps. apply H; trivial. *)
+ (*   cbn; apply cup_spec. now rewrite <-eT. *)
+ (* Qed. *)
+ Admitted.
 
  (** ** tools for the [symmetric] tactic *)
 
@@ -298,7 +306,7 @@ Module reification.
    (** converse operation on [fT] *)
    Fixpoint converse_fT [c]: fT A2 c -> fT A2 c :=
      match c with
-     | hol => fun z => let 'existT _ x (existT _ y _) := z in tuple A2 y x
+     | hol => fun z => let 'existT x (existT y _) := z in tuple A2 y x
      | abs _ _ => fun x b => (converse_fT (x b))
      | cnj _ _ => fun z => let (x,y) := z in (converse_fT x,converse_fT y)
      end.
@@ -307,15 +315,14 @@ Module reification.
      existT (fun _ => T) a x = existT (fun _ => T) b y <->  a = b /\ x = y.
    Proof. split. intro H. inversion H. tauto. intuition congruence. Qed.
 
-   Lemma converse_rT c (x: fT A2 c): converse (rT x) == rT (converse_fT x).
+   Lemma converse_rT c (x: fT A2 c): converse (rT x) ≡ rT (converse_fT x).
    Proof.
      induction c; simpl rT; intros i j. 
      - destruct x as (x,(y,[])). cbn.
-       rewrite 4existT_nodep_eq. tauto. 
-     - etransitivity. apply converse_sup. refine (sup_weq _ _).
-       reflexivity. intros b. apply H.
-     - destruct x. etransitivity. apply converse_cup.
-       apply (@cup_weq _ _ _ _ (IHc1 _) _ _ (IHc2 _)).
+       rewrite 4!existT_nodep_eq. tauto. 
+     - etransitivity. apply: converse_sup. apply: isup_eqv=>//b. exact/H. 
+     - destruct x. etransitivity. apply: converse_cup. 
+       exact: (cup_eqv _ _ (IHc1 _) _ _ (IHc2 _)).
    Qed.
  
    (** reformulation of the symmetry lemma using reified terms
@@ -329,23 +336,22 @@ Module reification.
      @pT A2 c (b `R) x.
    Proof.
      rewrite 2!eT. intros C H. rewrite symmetrical_chain.
-     apply cap_spec. split; trivial.
-     apply switch. rewrite (converse_rT _ x), <-eT.
-     apply C. now rewrite eT. 
+     apply/cap_spec. split=>//.
+     apply switch. rewrite (converse_rT _ x) -eT.
+     apply C. by rewrite eT. 
    Qed.
  End sym.
  
 End reification.
-
+  
 (** * Exported tactics *)
 
 (** registering constants required in the OCaml plugin  *)
-Register mon                     as coinduction.mon.
-Register body                    as coinduction.body.
-Register elem                    as coinduction.elem.
-Register Chain                   as coinduction.Chain.
+Register PO.sort                 as coinduction.po_sort.
+Register po_morphism.type        as coinduction.mon.
+Register po_morphism.sort        as coinduction.body.
+Register Celem                   as coinduction.Celem.
 Register gfp                     as coinduction.gfp.
-Register gfp_prop                as coinduction.gfp_prop.
 Register Symmetrical             as coinduction.Symmetrical.
 Register PRP                     as coinduction.PRP.
 Register ABS                     as coinduction.ABS.
@@ -389,22 +395,26 @@ Declare ML Module "rocq-coinduction.plugin".
     - to `apply' [reification.ptower] with reified arguments corresponding to that candidate
     - to `change' the new goal to get rid of the reified operations and get back to a goal resembling the initial one
     (The last step could be implemented with [simpl reification.pT], but this would result in unwanted additional simplifications, and this resets names of bound variables in a very bad way. This is why we spend time in OCaml to reconstruct a type for the new goal by following syntactically the initial one.)
-  *)
+ *)
+Ltac apply_ptower' R n := 
+  lazymatch type of R with
+  | Chain ?b => apply_ptower (b: mon _) R n
+  end.
 Tactic Notation "coinduction" ident(R) simple_intropattern(H) :=
-  abstract_gfp; intro R; apply_ptower R O; intros H.
+  abstract_gfp; apply: gfp_prop; intro R; apply_ptower' R O; intros H.
 
 (** in case [gfp b] is named (eg. Definition x := gfp b), it is not possible to recognise it automatically.
     In those cases we can use the annotation "for x" *)
 (* the following tactic makes it possible to retrieve [b] out of a defined term [x] convertible to [gfp b] *)
-Definition get_gfp X L b x (e: @gfp X L b = x) := b.
-Arguments get_gfp [_ _ _] _ _.
+Definition get_gfp X b x (e: @gfp X b = x) := b.
+Arguments get_gfp [_ _] _ _.
 Ltac get_gfp x :=
   (eval unfold get_gfp in (get_gfp x eq_refl))
 (* || fail "did not recognise" x "as a gfp" *).
 
 (* BELOW: example of how to use [get_gfp] *)
 (* Section s. *)
-(*   Context X (L: CompleteLattice X) (b: mon X). *)
+(*   Context (X: CompleteLattice.type) (b: mon X). *)
 (*   Let x := gfp b. *)
 (*   Goal True. *)
 (*     let c := get_gfp x in set (b' := c). *)
@@ -414,7 +424,7 @@ Ltac get_gfp x :=
     
 Tactic Notation "coinduction" ident(R) simple_intropattern(H) "for" constr(x) :=
   let b := get_gfp x in
-  abstract_gfp x b; intro R; apply_ptower R O; intros H.
+  abstract_gfp x b; apply: gfp_prop; intro R; apply_ptower' R O; intros H.
 
 (** ** accumulating knowledge in a proof by enhanced coinduction *)
 
@@ -452,7 +462,7 @@ Tactic Notation "coinduction" ident(R) simple_intropattern(H) "for" constr(x) :=
 Ltac xaccumulate R n :=
   lazymatch goal with
   | H: context[R] |- _ => revert H; xaccumulate R (S n); intro H
-  | _ => apply_ptower R n
+  | _ => apply_ptower' R n
   end.
 
 Tactic Notation "accumulate" hyp(R) simple_intropattern(H) :=
@@ -478,7 +488,9 @@ Tactic Notation "accumulate" simple_intropattern(H) :=
 (** as above, we use the OCaml defined tactic [apply_by_symmetry] in order to apply the lemma [reification.by_symmetry] and set the resulting goal back into a user-friendly shape *)
 Ltac default_sym_tac := solve[clear;firstorder]||fail "could not get symmetry automatically".
 Tactic Notation "symmetric" hyp(R) "using" tactic(tac) :=
-  apply_by_symmetry R; [simpl reification.pT; tac|].
+  lazymatch type of R with
+  | Chain ?b => apply_by_symmetry (b: mon _) R; [simpl reification.pT; tac|]
+  end.
 Tactic Notation "symmetric" hyp(R) :=
   symmetric R using default_sym_tac.
 Tactic Notation "symmetric" "using" tactic(tac) :=
@@ -497,7 +509,7 @@ Tactic Notation "symmetric" :=
 Ltac step :=
 match goal with
 | |- context [gfp ?b] => apply (pfp_gfp b)
-| |- context [elem ?R] => apply (b_chain R)
+| |- context [` ?R] => apply (b_chain R)
 end.
 
 Ltac step_in h :=

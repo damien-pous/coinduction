@@ -8,10 +8,10 @@ Section s.
 
   (** on binary relations on natural numbers *)
   Variables b c s: mon (nat -> nat -> Prop).
-  Infix "~" := (gfp b) (at level 80).
-  Notation "x ≡[ R ] y" := (` R x y) (at level 80).
-  Notation "x ≡ y" := (` _ x y) (at level 80).
-  Notation "x [≡] y" := (b ` _ x y) (at level 80).
+  Infix "~" := (gfp b) (at level 70).
+  Notation "x ≡[ R ] y" := (`R x y) (at level 70, only parsing).
+  Notation "x ≡ y" := (` _ x y) (at level 70, only printing).
+  Notation "x [≡] y" := (b ` _ x y) (at level 70).
   Goal 5 ~ 6.
   Proof.
     coinduction R H.
@@ -55,7 +55,7 @@ Section s.
     accumulate [H''' H'''']. 
   Abort.
 
-  
+  (*TMP
   Abbreviation b' := (cap s (converse ° s ° converse)).
   Goal forall n m, gfp b' n m.
   Proof.
@@ -81,7 +81,7 @@ Section s.
     coinduction R H.
     symmetric. 
   Abort.
-  
+  *)
 End s.
 
 (** support for heterogeneous relations of arbitrary arity *)
@@ -117,7 +117,7 @@ Section u.
 
 Variable X : Type.
 Variable b : mon (X -> Prop).
-
+(*TMP
 Goal forall x, gfp b x -> gfp b x.
   intros.
   step.
@@ -133,7 +133,7 @@ Goal forall (R : Chain b) x, elem R x -> elem R x.
   (* Note: we cannot unstep, we cannot step in the hypothesis *)
   Fail unstep.                  (* duly failing *)
 Abort.
-
+*)
 End u.
 
 

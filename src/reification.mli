@@ -1,6 +1,7 @@
 (* cf. documentation in .ml file *)
 
 val apply :
+  EConstr.t ->
   Names.Id.t ->
   [ `PTower of EConstr.t
   | `By_symmetry ] ->

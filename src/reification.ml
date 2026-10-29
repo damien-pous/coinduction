@@ -32,7 +32,7 @@ let typecheck_and_eapply t = tclTHEN (typecheck t) (Tactics.eapply t)
 (* creating OCaml functions from Rocq ones *)
 let get_fun_1 s = let v = get_const s in fun x -> force_app v [|x|]
 let get_fun_2 s = let v = get_const s in fun x y -> force_app v [|x;y|]
-(* let get_fun_3 s = let v = get_const s in fun x y z -> force_app v [|x;y;z|] *)
+let get_fun_3 s = let v = get_const s in fun x y z -> force_app v [|x;y;z|]
 let get_fun_4 s = let v = get_const s in fun x y z t -> force_app v [|x;y;z;t|]
 let get_fun_5 s = let v = get_const s in fun x y z t u -> force_app v [|x;y;z;t;u|]
 
@@ -44,14 +44,13 @@ end
 
 (* Coinduction constants *)
 module Cnd = struct
+  let po_sort     = get_fun_1 "coinduction.po_sort"
   let mon         = get_const "coinduction.mon"
   let body_       = get_const "coinduction.body"
   let body        = get_fun_4 "coinduction.body"            
-  let elem_       = get_const "coinduction.elem"
-  let elem        = get_fun_4 "coinduction.elem"
-  let chain       = get_const "coinduction.Chain"
+  let elem_       = get_const "coinduction.Celem"
+  let elem        = get_fun_3 "coinduction.Celem"
   let gfp         = get_const "coinduction.gfp"
-  let gfp_prop    = get_fun_4 "coinduction.gfp_prop"
   let symmetrical = get_const "coinduction.Symmetrical"
   let ar_prp      = get_const "coinduction.PRP"
   let ar_abs      = get_fun_2 "coinduction.ABS"
@@ -78,13 +77,12 @@ end
    In first case, [n] is the number of hypotheses to exploit (represented as a Rocq constr of type [nat]).
  *)
 
-let apply rname mode goal =
+let apply b rname mode goal =
    (* first we determine the following values: 
-      [s] is the type of elements this function operates on
-      [l] is the corresponding complete lattice
+      [l] is the partial order
       [b] is the monotone function of the coinductive game
-      [rel] is a relation of type [s]
-      [a] is the arity corresponding to [s]  
+      [rel] is an element of the partial order, i.e., a relation
+      [a] is the arity of those relations
     *)
   let env = Proofview.Goal.env goal in
   let sigma = Proofview.Goal.sigma goal in
@@ -92,12 +90,13 @@ let apply rname mode goal =
   let convertible = Reductionops.is_conv env sigma in
   let _ = debug in
   let rconstr = mkVar rname in
-  let _,rtype = Typing.type_of env sigma rconstr in  
-  let (s,l,b) = match kind sigma rtype with
-    | App(c,[|s;l;b|]) when c=Lazy.force Cnd.chain -> (s,l,b)
-    | _ -> error "expecting a chain element as candidate"
+  let _,btype = Typing.type_of env sigma b in
+  let l = match kind sigma btype with
+    | App(c,[|l;l'|]) when c=Lazy.force Cnd.mon && convertible l l' -> l
+    | _ -> error "expecting a monotone function for b"
   in
-  let rel = Cnd.elem s l b rconstr in
+  let b = Reductionops.whd_nored env sigma b in
+  let rel = Cnd.elem l b rconstr in
   let a =
     (* when [s] is [A -> B -> Prop], returns [ABS A (ABS B PRP)] *)
     let rec get_arity s = 
@@ -106,7 +105,7 @@ let apply rname mode goal =
       | Prod(i,a,q) -> Cnd.ar_abs a (mkLambda(i,a,get_arity q))
       | _ -> error "coinductive object must be a n-ary relation"
     in
-    get_arity s
+    get_arity (Cnd.po_sort l)
   in
   let tuple xs = mkApp (Cnd.tuple a, Array.of_list xs) in
   let swap v xs =
@@ -159,18 +158,18 @@ let apply rname mode goal =
        (Cnd.cnj c1 c2,
         Rocq.pair (Cnd.fT a c1) (Cnd.fT a c2) x1 x2,
         (fun v l r -> mkApp(c,[|g1 v l r;g2 v l r|])))
-    (* elem s l b r ... *)
-    | App(c,slbr_) when mode <>`By_symmetry && c=Lazy.force Cnd.elem_ ->
-       (match Array.to_list slbr_ with
-        | _::_::_::r'::xs ->
+    (* elem l b r ... *)
+    | App(c,lbr_) when mode <>`By_symmetry && c=Lazy.force Cnd.elem_ ->
+       (match Array.to_list lbr_ with
+        | _::_::r'::xs ->
            if not (convertible r' rconstr) then
              error "only one candidate is allowed";
            (Lazy.force Cnd.hol,tuple xs,
             (fun v l r -> mkApp(r l,swap v xs)))
         | _ -> assert false)
-    (* body s l b r x y *)      
-    | App(c,slbrxy) when mode =`By_symmetry && c=Lazy.force Cnd.body_ ->
-       (match slbrxy with
+    (* body l b r x y *)      
+    | App(c,llbrxy) when mode =`By_symmetry && c=Lazy.force Cnd.body_ ->
+       (match llbrxy with
           [|_;_;b';r';x;y|] ->
            if not (convertible r' rel &&convertible b' b) then
              error "only one candidate is allowed";
@@ -216,7 +215,7 @@ let apply rname mode goal =
        (Cnd.tnil a, c, x,
         mkArrowR
           (e' true 0 (fun _ -> rel))
-          (e' true 0 (fun _ -> Cnd.body s l b rel)))
+          (e' true 0 (fun _ -> Cnd.body l l b rel)))
   in
 
   (* main entry point *)
@@ -251,7 +250,7 @@ let apply rname mode goal =
         - do a change with nice types on the second and third ones 
         I don't know how to get access to those three goals separately (e.g., the tclTHENLAST tacticial has a different type than the tclTHEN I'm using here...), so that I take a look at the resulting goals to recognise who is who.
       *)
-     let p = Cnd.pT a c (Cnd.body s l b rel) x in
+     let p = Cnd.pT a c (Cnd.body l l b rel) x in
      let a' =
        match kind sigma a with
        | App(_,[|a';_|]) -> a'
@@ -267,7 +266,7 @@ let apply rname mode goal =
             (* first subgoal (typeclass resolution)*)
             | App(c,_) when c=Lazy.force Cnd.symmetrical ->
                Class_tactics.typeclasses_eauto [Class_tactics.typeclasses_db] ~depth:(Some 5)
-            (* third subgoal (main goal) is of the shape [pT a r' c x] *)
+            (* third subgoal (main goal) is of the shape [pT a c r' x] *)
             | App(c,[|_;_;r';_|]) when c=Lazy.force Cnd.pT_ ->
                (* here we need to look at the goal anyways, in order to discover the relation [r'] built from the function found by typeclass resolution, and use it to give a nice type *)
                let p' = (g true 0 (fun _ -> r'))  in
@@ -275,7 +274,7 @@ let apply rname mode goal =
             (* second subgoal (symmetry argument) *)               
             | _ -> 
                let p' =
-                 mkProd (EConstr.nameR rname (* (Names.Id.of_string "R") *), s,
+                 mkProd (EConstr.nameR rname (* (Names.Id.of_string "R") *), Cnd.po_sort l,
                          mkArrowR (g true 1 mkRel) (g false 2 mkRel))
                in
                (* debug p'; *)
@@ -290,40 +289,39 @@ let abstract yb goal =
   let debug c = ignore (Feedback.msg_warning (Printer.pr_leconstr_env env sigma c)) in
   let convertible = Reductionops.is_conv env sigma in
   let _ = debug in
-  let yb = match yb with None -> None | Some(y,b) -> Some(Some y,b) in
-  let rec parse l yb e =
+  let infer = yb <> None in
+  let rec parse k yb e =
     match kind sigma e with
     (* both universal quantification and implication *)
     | Prod(i,w,q) ->
-       let yb,q = parse (l+1) yb q in yb,mkProd(i,w,q)
+       let yb,q = parse (k+1) yb q in yb,mkProd(i,w,q)
     (* conjunction *)
     | App(c,[|p1;p2|]) when c=Lazy.force Rocq.and_ ->
-       let yb,p1 = parse l yb p1 in
-       let yb,p2 = parse l yb p2 in
+       let yb,p1 = parse k yb p1 in
+       let yb,p2 = parse k yb p2 in
        yb,mkApp(c,[|p1;p2|])
-    (* gfp x l b ... *)
-    | App(c,xlb_) when c=Lazy.force Cnd.gfp ->
-       (match Array.to_list xlb_ with
-        | _::_::b'::args ->
+    (* gfp l b ... *)
+    | App(c,lb_) when c=Lazy.force Cnd.gfp ->
+       (match Array.to_list lb_ with
+        | l::b'::args ->
            (match yb with
-            | None -> Some(None,b')
+            | None -> Some(mkApp(c,[|l;b'|]),b')
             | Some (_,b) when convertible b b' -> yb
             | _ -> error "coinduction cannot be applied to several gfps at once"),
-           mkApp(mkRel l, Array.of_list args)
+           mkApp(mkRel k, Array.of_list args)
         | _ -> assert false)
     (* y ... *)
-    | App(y',args) when (match yb with Some(Some y,_) -> convertible y y' | _ -> false) ->
-       yb, mkApp(mkRel l, args)
+    | App(y',args) when infer && (match yb with Some(y,_) -> convertible y y' | _ -> false) ->
+       yb, mkApp(mkRel k, args)
     (* other cases are invalid *)
     | _ -> error' "invalid goal for coinduction tactic (or did not recognise gfp - try using \"for\"): " env sigma e
   in
   match parse 1 yb (Proofview.Goal.concl goal) with
   | None,_ -> error "did not find a gfp and no function specified"
-  | Some(_,b),e ->
+  | Some(gfp,b),e ->
      let _,btype = Typing.type_of env sigma b in  
-     let (x,l) = match kind sigma btype with
-       | App(c,[|x;l|]) when c=Lazy.force Cnd.mon -> (x,l)
+     let l = match kind sigma btype with
+       | App(c,[|l;l'|]) when c=Lazy.force Cnd.mon && convertible l l' -> l
        | _ -> assert false
      in
-     typecheck_and_apply (Cnd.gfp_prop x l b (mkLambda(anonR,x,e)))
-
+     Tactics.change_concl (mkApp(mkLambda(anonR,Cnd.po_sort l,e),[|gfp|]))
