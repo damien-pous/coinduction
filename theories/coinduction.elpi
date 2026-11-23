@@ -9,7 +9,7 @@ find.gfp (app [{{@gfp}},_,_,B|_]) B :- !.
 % harder case: when gfp occurs under an other name
 % in that case we must guess how many arguments to skip before finding it
 find.gfp (app L) B :- xfind.gfp {std.rev L} B, !.
-find.gfp P _ :- coq.ltac.fail _ "did not recognise a gfp: " {coq.term->string P}.
+find.gfp P _ :- coq.error "did not recognise a gfp: " {coq.term->string P}.
 
 %% [xfind.gfp L B] tries to recognise [gfp ?B] as a partial application of [L]
 % L is given reversed so that it is easier to pop elements from the end:
@@ -58,13 +58,13 @@ parse A N R
   unify.gfps R R'',
   std.rev L' L.
 parse _ _ _ P _ _ _ :-
-  coq.ltac.fail _ "unrecognised subterm: " {coq.term->string P}.
+  coq.error "unrecognised subterm: " {coq.term->string P}.
 
 %% [unify.gfps R S] attempts to unify the rocq terms [R] and [S]
 %
 func unify.gfps term, term ->.
 unify.gfps R S :- coq.unify-eq R S ok, !.
-unify.gfps R S :- coq.ltac.fail _ "found two distinct gfps:\n" {coq.term->string R} "\nand\n" {coq.term->string S}.
+unify.gfps R S :- coq.error "found two distinct gfps:\n" {coq.term->string R} "\nand\n" {coq.term->string S}.
 
 
 %% [arity S A N] computes the arity of relation type S
@@ -77,7 +77,7 @@ arity (prod V S T) (app [{{ABS}},S,fun V S A]) N':- !,
   pi x \ decl x V S ==> arity (T x) (A x) N, N' is N + 1.
 arity {{Prop}} {{PRP}} 0 :- !.
 arity T A N :- whd1 T T', !, if (T = T') (fail) (arity T' A N).
-arity T _ _ :- coq.ltac.fail _ "unrecognised arity:" {coq.term->string T}.
+arity T _ _ :- coq.error "unrecognised arity:" {coq.term->string T}.
 
 %% [type.check R T] attempts to show [R: T], unifying elpi variables if necessary
 %
@@ -111,7 +111,7 @@ apply.ltac Tac Args PP G G' :-
   type.check PP {{Prop}},
   std.forall Args check.arg,
   coq.ltac.call Tac Args G G' D,
-  if (D = ok) true (coq.ltac.fail _ "coinduction: applying" Tac "failed:" D).
+  if (D = ok) true (coq.error "coinduction: applying" Tac "failed:" D).
 
 func check.arg argument ->.
 check.arg (trm T) :- !, type.check T _.
@@ -170,7 +170,7 @@ func unpT term, term -> term.
 unpT (fun N T F) R (prod N T G) :- !, pi x \ decl x N T ==> unpT (F x) R (G x).
 unpT (app [{{@pair}}, _, _, X, Y]) R (app [{{and}}, P, Q]) :- !, unpT X R P, unpT Y R Q.
 unpT (app [{{tuple}}, _ | L]) R (app [R | L]) :- !.
-unpT X _ _ :- coq.ltac.fail _ "unrecognised reified value: " {coq.term->string X}.
+unpT X _ _ :- coq.error "unrecognised reified value: " {coq.term->string X}.
 
 %% [rel.type A K T]: [T] is the user-friendly form of [reification.REL' A K],
 % i.e., [forall x1: X1, ..., forall xn: Xn, K] for [A] the arity
@@ -254,55 +254,6 @@ solve (goal _ _ P _ [str "accumulate", trm R, trm M] as G) G' :- !,
 	     apply.ltac "coinduction_ptower" [trm A, trm B, trm CS, trm C, trm X, trm PP, trm R] PP G G'
   ].
 
-%% [find.rel P R] looks for the relation [R] to [step] in the goal [P], which is
-%  either [gfp B] or [elem C] with [C: Chain B] at the head of the first
-%  conclusion of [P]. hypotheses of [P] are not inspected.
-%
-func find.rel term -> term.
-%
-find.rel {{lp:P /\ _}} R :- !, find.rel P R.
-find.rel (prod X S P) R :- !, pi x \ decl x X S ==> find.rel (P x) R.
-% explicit occurrences of [gfp B] or [elem C]
-find.rel (app [{{@gfp}},X,L,B|_]) (app [{{@gfp}},X,L,B]) :- !.
-find.rel (app [{{@elem}},X,L,B,C|_]) (app [{{@elem}},X,L,B,C]) :- !.
-% [gfp B] occurring under another name, as for [find.gfp]
-find.rel (app L) (app [{{@gfp}},X,Lat,B]) :-
-  xfind.gfp {std.rev L} B, !,
-  type.check B {{@mon lp:X lp:Lat}}.
-find.rel P _ :-
-  coq.ltac.fail _ "step: did not recognise a gfp or an element of a chain:" {coq.term->string P}.
-
-%% [step.lemma R B H]: for [R] as returned by [find.rel], [B] is the
-%  monotone function of [R] and [H] is a proof of [B R <= R]
-%
-func step.lemma term -> term, term.
-%
-step.lemma (app [{{@gfp}},X,L,B]) B {{@pfp_gfp lp:X lp:L lp:B}} :- !.
-step.lemma (app [{{@elem}},X,L,B,C]) B {{@b_chain lp:X lp:L lp:B lp:C}} :- !.
-
-%% entrypoint for the step tactic
-%% find the relation [R] ([gfp B] or [elem C] with [C: Chain B]), reify the
-%% goal, and apply [reification.step], which replaces [R] by [B R] in the
-%% conclusions of the goal; the new goal is stated in a user-friendly way
-solve (goal _ _ P _ [str "step"] as G) G' :- !,
-  @ltacfail! 0 => std.do! [
-             debug.say "STEP",
-	     find.rel P R,
-	     debug.say.term "REL" R,
-	     step.lemma R B H,
-	     type.check B {{mon lp:S}},
-	     arity S A N,
-	     debug.check "ARITY" A {{Arity}},
-	     parse A N R P P' C X,
-	     debug.say.term "P'" (fun _ _ P'),
-	     debug.check "C" C {{reification.T}},
-	     debug.check "X" X {{reification.fT lp:A lp:C}},
-	     PP = P' {{body lp:B lp:R}},
-	     debug.check "PP" PP {{Prop}},
-             debug.say "About to apply step",
-	     apply.ltac "coinduction_step" [trm A, trm C, trm B, trm R, trm H, trm X, trm PP] PP G G',
-  ].
-
 solve (goal _ _ _ _ L) _ :-
-  coq.ltac.fail _ "Invalid arguments for elpi coinduction: " L
-  "Please use one of [start, symmetry (R), accumulate (R) (n), step]".
+  coq.error "Invalid arguments for elpi coinduction: " L
+  "Please use one of [start, symmetry (R), accumulate (R) (n)]".
