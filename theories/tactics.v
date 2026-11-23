@@ -35,8 +35,6 @@ Ltac coinduction_by_symmetry sk x mon half sym chain goal :=
   refine (@reification.by_symmetry _ sk x mon half sym chain _ (_: goal)).
 Ltac coinduction_ptower ar mon hyps sk x goal chain :=
   refine (@reification.ptower ar mon hyps sk x (_: goal) chain).
-Ltac coinduction_step ar sk mon r h x goal :=
-  refine (@reification.step ar sk mon r x h (_: goal)).
 
 Elpi Tactic coinduction.
 Elpi Accumulate File coinduction.
@@ -132,21 +130,11 @@ Tactic Notation "accumulate" simple_intropattern(H) :=
 
 (** performing a single step 
     (equivalent to [accumulate _], except that we do not deal with composite candidates and the coinductive proof need not be started) *)
-(** when the goal is of the shape
-
-    [forall x y..., R u v /\ forall z, P -> R s t]
-
-    where [R] is either [gfp b] or [`C] with [C: Chain b]
-    (with the same alternations of quantifiers/conjunctions/implications as
-    for [coinduction]), 
-    
-    [step] moves to the goal
-
-    [forall x y..., b R u v /\ forall z, P -> b R s t]
-
-    The relation [R] is the one found in the first conclusion of the goal;
-    hypotheses such as [P] are left untouched. *)
-Ltac step := elpi coinduction step.
+Ltac step :=
+match goal with
+| |- context [gfp ?b] => apply (pfp_gfp b)
+| |- context [elem ?R] => apply (b_chain R)
+end.
 
 Ltac step_in h :=
 match type of h with

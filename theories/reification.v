@@ -275,15 +275,6 @@ Proof.
   cbn; apply cup_spec. now rewrite <-eT.
 Qed.
 
-(** ** tools for the [step] tactic *)
-
-(** reformulation of [b R <= R] using reified terms. 
-      this is the lemma applied by the tactic [step], where [R] is either 
-      [gfp b] or an element of the chain of [b] *)
-Proposition step A c (b: mon (REL A)) (R: REL A) (x: fT A c):
-  b R <= R -> pT (b R) x -> pT R x.
-Proof. rewrite 2!eT. intros H H'. now transitivity (b R). Qed.
-
 (** ** tools for the [symmetric] tactic *)
 
 Section sym.
