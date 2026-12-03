@@ -135,6 +135,7 @@ solve (goal _ _ P _ [str "start"] as G) G' :- !,
 	     PP = prod _ {{Chain lp:B}} (R\ prod _ (P' {{elem lp:R}}) (_\ P' {{body lp:B (elem lp:R)}})),
 	     debug.check "PP" PP {{Prop}},
              debug.say "About to apply tower",
+	     % refine {{@reification.tower lp:A lp:C lp:B lp:X (_: lp:PP)}} G G',
 	     apply.ltac "coinduction_tower" [trm A, trm C, trm B, trm X, trm PP] PP G G',
   ].
 
@@ -156,9 +157,11 @@ solve (goal _ _ P _ [str "symmetry", trm R] as G) G' :- !,
 	     debug.check "C" C {{reification.T}},
 	     debug.check "X" X {{reification.fT lp:A lp:C}},
 	     PP = P' {{body lp:H (elem lp:R)}},
+	     sym.req A X PS,
 	     debug.check "PP" PP {{Prop}},
              debug.say "About to apply by_symmetry",
-	     apply.ltac "coinduction_by_symmetry" [trm C, trm X, trm B, trm H, trm BH, trm R, trm PP] PP G G',
+	     % refine {{@reification.by_symmetry _ lp:C lp:X lp:B lp:H lp:BH lp:R (_ : lp:PS) (_: lp:PP)}} G G',
+	     apply.ltac "coinduction_by_symmetry" [trm C, trm X, trm B, trm H, trm BH, trm R, trm PS, trm PP] PP G G',
   ].
 
 
@@ -191,22 +194,18 @@ swap R (prod N T F) (prod N T G) :- !, pi x \ swap R (F x) (G x).
 swap R (app [{{and}}, P, Q]) (app [{{and}}, P', Q']) :- !, swap R P P', swap R Q Q'.
 swap _ P P.
 
-%% entrypoint used by the symmetric tactic on the first goal produced by
-%% [reification.by_symmetry]: [forall R, pT R x -> pT R (converse_fT x)].
-%% It is restated in a user-friendly way, with the names of the original goal
-%% (the [change] is done by Ltac, so that the context of the goal is preserved)
-solve (goal _ _ (prod _ {{reification.REL' lp:A lp:K}} (r\ prod _ (app [{{@reification.pT}}, _, _, r, X]) _)) _
-            [str "symmetry_requirement"] as G) G' :- !,
-  @ltacfail! 0 => std.do! [
-             debug.say "SYMMETRY REQUIREMENT",
-	     rel.type A K T,
-	     (pi r \ unpT X r (P r)),
-	     (pi r \ swap r (P r) (Q r)),
-	     coq.ltac.fresh-id "R" T RId, coq.id->name RId RN,
-	     PP = prod RN T (r\ prod _ (P r) (_\ Q r)),
-	     type.check PP {{Prop}},
-	     coq.ltac.call "coinduction_change" [trm PP] G G',
-  ].
+%% [sym.req A X PS]: [PS] is the user-friendly form of the symmetry requirement
+% of [reification.by_symmetry], [forall R, pT R X -> pT R (converse_fT X)],
+% for [A] the arity and [X] the reified goal
+%
+func sym.req term, term -> term.
+sym.req A X PS :- std.do! [
+  rel.type A {{Prop}} T,
+  (pi r \ unpT X r (P r)),
+  (pi r \ swap r (P r) (Q r)),
+  coq.ltac.fresh-id "R" T RId, coq.id->name RId RN,
+  PS = prod RN T (r\ prod _ (P r) (_\ Q r))
+].
 
 %% [pparse M A B N R P P' CS C X]
 % M is the number of hypotheses to accumulate
@@ -251,6 +250,7 @@ solve (goal _ _ P _ [str "accumulate", trm R, trm M] as G) G' :- !,
 	     PP = prod _ {{Chain lp:B}} (R\ P' {{elem lp:R}}),
 	     debug.check "PP" PP {{Prop}},
              debug.say "About to apply ptower",
+	     % refine {{(@reification.ptower lp:A lp:B lp:CS lp:C lp:X (_: lp:PP) lp:R)}} G G'
 	     apply.ltac "coinduction_ptower" [trm A, trm B, trm CS, trm C, trm X, trm PP, trm R] PP G G'
   ].
 
