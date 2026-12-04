@@ -23,9 +23,52 @@ From Coinduction Extra Dependency "coinduction.elpi" as coinduction.
 Import CoindNotations.
 Set Implicit Arguments.
 
-(* Elpi Debug "DEBUG_COINDUCTION". *)
+
 Elpi Tactic coinduction.
+Elpi Query lp:{{coq.option.add ["Coinduction_verbose"] (coq.option.bool ff) ff}}.
+(* Set Coinduction_verbose.  *)
 Elpi Accumulate File coinduction.
+
+(* Section tests. *)
+(*   Variable b: mon (nat -> nat -> Prop). *)
+(*   Infix "~" := (gfp b) (at level 80). *)
+(*   Goal 5 ~ 6. *)
+(*   Proof. *)
+(*     elpi coinduction abstract_gfp. *)
+(*     elpi coinduction chain_induction. *)
+(*   Abort. *)
+(*   Goal (3 ~ 4) /\ 5 ~ 6. *)
+(*   Proof. *)
+(*     elpi coinduction abstract_gfp. *)
+(*     elpi coinduction chain_induction.  *)
+(*   Abort. *)
+(*   Goal forall n m, n+n ~ m+m. *)
+(*   Proof. *)
+(*     elpi coinduction abstract_gfp. *)
+(*     elpi coinduction chain_induction. *)
+(*   Abort. *)
+(*   Goal forall n m (k: n=m), (n+n ~ m+m) /\ forall k, n+k ~ k+m. *)
+(*   Proof. *)
+(*     elpi coinduction abstract_gfp. *)
+(*     elpi coinduction chain_induction. *)
+(*   Abort. *)
+(*   Goal forall R: Chain b, forall n m, `R n m -> `R (n+n) (n+m). *)
+(*   Proof. *)
+(*     elpi coinduction chain_pinduction. *)
+(*   Abort. *)
+(*   Goal forall R: Chain b, forall n m, `R n m /\ `R m n -> `R (n+n) (n+m). *)
+(*   Proof. *)
+(*     elpi coinduction chain_pinduction. *)
+(*   Abort. *)
+(*   Goal forall R: Chain b, forall n m, (`R n m -> `R n n) /\ forall k, `R k k -> `R (n+n) (n+m). *)
+(*   Proof. *)
+(*     elpi coinduction chain_pinduction. *)
+(*   Abort. *)
+(*   Goal forall R: Chain b, forall n m, `R n m /\ `R n m. *)
+(*   Proof. *)
+(*     elpi coinduction chain_pinduction. *)
+(*   Abort. *)
+(* End tests. *)
 
 (** ** starting a proof by (enhanced) coinduction *)
 (** when the goal is of the shape
@@ -49,11 +92,14 @@ Elpi Accumulate File coinduction.
     Also note that [H] maybe an introduction pattern.
  *)
 
+Ltac coinduction := 
+  elpi coinduction abstract_gfp;
+  elpi coinduction chain_induction.
 Tactic Notation "coinduction" ident(R) simple_intropattern(H) :=
-  elpi coinduction start; intros R H.
+  coinduction; intros R H.
 
-(* Section test.   *)
-(*   Variables b c : mon (nat -> nat -> Prop).   *)
+(* Section test. *)
+(*   Variables b c : mon (nat -> nat -> Prop). *)
 (*   Goal gfp b 2 3. *)
 (*   Proof. *)
 (*     coinduction R H. *)
@@ -72,7 +118,7 @@ Tactic Notation "coinduction" ident(R) simple_intropattern(H) :=
 
     (more complex alternations of quantifiers/conjunctions/implications being allowed in both hypotheses and conclusion)
 
-    [accumulate H''] moves to a goal
+    [accumulate as H''] moves to a goal
 
     R: Chain b
     H: forall x y, `R u v
@@ -84,33 +130,48 @@ Tactic Notation "coinduction" ident(R) simple_intropattern(H) :=
     The conclusion has been saved as an hypothesis [H''],
     and a [b] has been inserted in the conclusion, so that we have to play at least one step of the coinductive game on the added pairs
 
-    Like for [coinduction], [H''] maybe an introduction pattern.
+    [R] can be specified explicitly; like for [coinduction], [H''] maybe an introduction pattern.
  *)
-Ltac xaccumulate R n :=
+Ltac accumulate_inplace := elpi coinduction chain_pinduction.
+Ltac xaccumulate R :=
   lazymatch goal with
-  | H: context[R] |- _ => revert H; xaccumulate R (S n); intro H
-  | _ => elpi coinduction accumulate (R) (n); clear R; intro R
+  | H: context[R] |- _ => revert H; xaccumulate R; intro H
+  | _ => revert R; accumulate_inplace; intro R
   end.
 
-Tactic Notation "accumulate" hyp(R) simple_intropattern(H) :=
-  xaccumulate R O; intros H.
+Tactic Notation "accumulate" hyp(R) :=
+  xaccumulate R.
 
-Tactic Notation "accumulate" simple_intropattern(H) :=
+Tactic Notation "accumulate" hyp(R) "as" simple_intropattern(H) :=
+  xaccumulate R; intros H.
+
+Tactic Notation "accumulate" "as" simple_intropattern(H) :=
   lazymatch goal with
-  | R: Chain _ |- _ => accumulate R H
+  | R: Chain _ |- _ => xaccumulate R; intros H
+  | _ => fail "could not find the coinductive candidate"
+  end.
+
+Tactic Notation "accumulate" :=
+  lazymatch goal with
+  | R: Chain _ |- _ => xaccumulate R
   | _ => fail "could not find the coinductive candidate"
   end.
 
 
-(* Section test.   *)
-(*   Variables b : mon (nat -> nat -> Prop).   *)
+(* Section test. *)
+(*   Variables b : mon (nat -> nat -> Prop). *)
 (*   Goal gfp b 2 3. *)
 (*   Proof. *)
 (*     coinduction R H. *)
 (*     cut (`R 4 5). admit. *)
-(*     accumulate H'.  *)
+(*     accumulate as H'. *)
 (*     cut (`R 5 6). admit. *)
-(*     accumulate H''.  *)
+(*     accumulate R as H''. *)
+(*     cut (`R 6 7 /\ `R 7 8). admit. *)
+(*     accumulate R. split. admit. intro H'''. *)
+(*     cut (`R 8 9). admit. *)
+(*     revert R H H' H'' H'''. *)
+(*     accumulate_inplace. *)
 (*   Abort. *)
 (* End test. *)
 
@@ -158,7 +219,7 @@ Tactic Notation "unstep" "in" ident(h) := unstep_in h.
  *)
 Ltac default_sym_tac := solve[clear;firstorder] || fail "could not get symmetry automatically".
 Tactic Notation "symmetric" hyp(R) "using" tactic(tac) :=
-  (elpi coinduction symmetry (R)); [simpl reification.pT; tac|].
+  (elpi coinduction by_symmetry (R)); [tac|].
 Tactic Notation "symmetric" hyp(R) :=
   symmetric R using default_sym_tac.
 Tactic Notation "symmetric" "using" tactic(tac) :=
@@ -172,12 +233,12 @@ Tactic Notation "symmetric" :=
   | _ => fail "could not find the coinductive candidate"
   end.
 
-(* Section test. *)
-(*   Variables s: mon (nat -> nat -> Prop). *)
-(*   Abbreviation b := (cap s (converse ° s ° converse)). *)
-(*   Goal forall n m, gfp b n m. *)
-(*   Proof. *)
-(*     coinduction R H. *)
-(*     symmetric.  *)
-(*   Abort.   *)
-(* End test. *)
+Section test.
+  Variables s: mon (nat -> nat -> Prop).
+  Abbreviation b := (cap s (converse ° s ° converse)).
+  Goal forall n m, gfp b n m.
+  Proof.
+    coinduction R H.
+    symmetric.
+  Abort.
+End test.

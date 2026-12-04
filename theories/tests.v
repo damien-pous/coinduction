@@ -3,7 +3,7 @@
 
 Require Import all.
 Import CoindNotations.
-    
+
 Section s.
 
   (** on binary relations on natural numbers *)
@@ -47,11 +47,11 @@ Section s.
   Proof.
     coinduction R H.
     cut (4 ≡[R] 5). admit.
-    accumulate H'.
+    accumulate as H'.
     cut (3 ≡[R] 2). admit.
-    accumulate H''. 
+    accumulate as H''. 
     cut ((forall x, x ≡[R] 1) /\ 0 ≡[R] 18). admit.
-    accumulate [H''' H'''']. 
+    accumulate as [H''' H''''].
   Abort.
 
   
@@ -70,12 +70,11 @@ Section s.
   Proof.
     Fail symmetric.
     coinduction R H.
-    Fail symmetric.             (* TOFIX: message (problem is that "tac1;[tac2|]" 
-                                   fails to report the error messages from tac2) *)
-    symmetric using idtac.
+    Fail symmetric.
+    symmetric using idtac. 
     Fail default_sym_tac.
   Abort.  
-  Goal forall n m, (forall a, gfp b' (n+a) (a+m)) /\ (forall b, gfp b' (b+m) (n+b)).
+  Goal forall n m, (forall a, gfp b' (n+a) (a+m)) /\ (forall k, gfp b' (k+m) (n+k)).
   Proof.
     coinduction R H.
     symmetric. 
@@ -91,9 +90,9 @@ Section h.
   Proof.
     coinduction R H.
     cut (forall c, `R 3 c (inr c) tt). admit.
-    accumulate H'.
+    accumulate as H'.
     cut (forall n, `R n false (inl n) tt). admit.
-    accumulate H''.
+    accumulate as H''.
   Abort.
 End h.
 
@@ -107,7 +106,7 @@ Section h.
   Proof.
     coinduction R H.
     cut (forall n x, `R _ (f n) x). admit.
-    accumulate H'. 
+    accumulate as H'. 
   Abort.
 End h.
 
