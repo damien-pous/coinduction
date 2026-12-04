@@ -191,11 +191,27 @@ eval0' (app[{{@abs0}},_,_,fun V T C]) R (prod V T C') :- !,
 eval0' (app[{{@hol0}},_,app[{{tuple}},_,X,Y]]) R (app [R,Y,X]).
 
 
-%% temporary workaround strange elpi behaviour, where the bound name [N] is lost when we use coq.unify-eq
+%% get a product up-to unification, preserving bound name if possible
 func get.prod term -> name, term, (term -> term).
 get.prod (prod N C F) N C F :- !.
 get.prod P N C F :- coq.unify-eq P (prod N C F) ok.
 
+
+%% apply a lemma and cast the resulting goal, through the Ltac wrapper [refine_cast] (see tactics.v). 
+%% this is a workaround until https://github.com/LPCIC/coq-elpi/issues/1136 is fixed. 
+func refine.cast term, term, goal -> list sealed-goal.
+refine.cast L P G G' :-
+  type.check L _,
+  type.check P {{Prop}},
+  coq.ltac.call "refine_cast" [trm L, trm P] G G' D,
+  if (D = ok) true (coq.error "coinduction: applying" L "failed:" D).
+func refine.cast2 term, term, term, goal -> list sealed-goal.
+refine.cast2 L P P' G G' :-
+  type.check L _,
+  type.check P {{Prop}},
+  type.check P' {{Prop}},
+  coq.ltac.call "refine_cast2" [trm L, trm P, trm P'] G G' D,
+  if (D = ok) true (coq.error "coinduction: applying" L "failed:" D).
 
 %% entrypoint for the abstract_gfp tactic
 solve (goal _ _ P _ [str "abstract_gfp"] as G) G' :- !,
@@ -208,11 +224,13 @@ solve (goal _ _ P _ [str "abstract_gfp"] as G) G' :- !,
     arity S _ N,
     pi R \ abstract.gfp N {{gfp lp:B}} R P (P' R),
     P'' = prod `R` {{Chain lp:B}} (x\ P' {{`lp:x}}),
-    refine (app [{{@abstract_gfp}},S,_,B,(fun `R` S P'),{{_: lp:P''}}]) G G'
+    % refine (app [{{@abstract_gfp}},S,_,B,(fun `R` S P'),{{_: lp:P''}}]) G G'
+    refine.cast (app [{{@abstract_gfp}},S,_,B,(fun `R` S P')]) P'' G G'
 ].
 
 %% entrypoint for the chain_induction tactic
 solve (goal _ _ P0 _ [str "chain_induction"] as G) G' :- !,
+  % verbose =>
   @ltacfail! 0 => std.do! [
     debug.say "START",
     get.prod P0 NR CB P,
@@ -227,7 +245,8 @@ solve (goal _ _ P0 _ [str "chain_induction"] as G) G' :- !,
                (_\ {eval1 C {{body lp:B `lp:r}}})),
     debug.check "PP" PP {{Prop}},
     debug.say "About to apply chain_induction",
-    refine {{@chain_induction lp:A lp:B lp:C (_: lp:PP)}} G G'
+    % refine {{@chain_induction lp:A lp:B lp:C (_: lp:PP)}} G G'
+    refine.cast {{@chain_induction lp:A lp:B lp:C}} PP G G'
   ].
 
 %% entrypoint for the chain_pinduction tactic
@@ -245,7 +264,8 @@ solve (goal _ _ P0 _ [str "chain_pinduction"] as G) G' :- !,
     PP = prod NR CB (r \ {eval1' C {{`lp:r}} {{body lp:B `lp:r}}}),
     debug.check "PP" PP {{Prop}},
     debug.say "About to apply chain_pinduction",
-    refine {{@chain_pinduction lp:A lp:B lp:C (_: lp:PP)}} G G'
+    % refine {{@chain_pinduction lp:A lp:B lp:C (_: lp:PP)}} G G'
+    refine.cast {{@chain_pinduction lp:A lp:B lp:C}} PP G G'
   ].
 
 %% entrypoint for the by_symmetry tactic
@@ -268,6 +288,8 @@ solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
     PS = prod NR S (r \ prod _ {eval0 C r} (_\ {eval0' C r})),
     debug.check "PS" PS {{Prop}},
     debug.say "About to apply by_symmetry",
-    refine {{@by_symmetry _ lp:C lp:B lp:H lp:BH (_: lp:PS) lp:R (_: lp:PP)}} G G'
+    % refine {{@by_symmetry _ lp:C lp:B lp:H lp:BH (_: lp:PS) lp:R (_: lp:PP)}} G G'
+    refine.cast2 {{@by_symmetry _ lp:C lp:B lp:H lp:BH lp:R}} PS PP G G'
   ].
+
 

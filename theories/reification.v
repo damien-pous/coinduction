@@ -385,10 +385,10 @@ Section sym.
     - now rewrite converse_cup, IHP1, IHP2.
   Qed.
   
-  Proposition by_symmetry (P: T0 A2) {b s: mon (A -> A -> Prop)} {S: Symmetrical converse b s}
-    (C: eval0 P <= eval0 (converse0 P)) (R: Chain b): P (s `R) -> P (b `R).
+  Proposition by_symmetry (P: T0 A2) {b s: mon (A -> A -> Prop)} {S: Symmetrical converse b s} (R: Chain b)
+    (C: eval0 P <= eval0 (converse0 P)) (H: P (s `R)): P (b `R).
   Proof.
-    intro H. rewrite eval_rel0. 
+    rewrite eval_rel0. 
     rewrite symmetrical_chain.
     apply cap_spec. split. now rewrite <-eval_rel0. 
     apply switch. setoid_rewrite eval_converse0. rewrite <-eval_rel0. now apply C. 

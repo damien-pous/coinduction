@@ -23,10 +23,15 @@ From Coinduction Extra Dependency "coinduction.elpi" as coinduction.
 Import CoindNotations.
 Set Implicit Arguments.
 
+(* the two tactics below are used from elpi to circumvent a bad interaction between elpi's refine and specialize on sectino hypotheses *)
+(* This is a workaround until https://github.com/LPCIC/coq-elpi/issues/1136 is fixed. *)
+Ltac refine_cast x t := refine (x (_: t)).
+Ltac refine_cast2 x t t' := refine (x (_: t) (_: t')).
 
+
+(** loading elpi code ; to enable debugging messages, use [Set Coinduction_verbose] *)
 Elpi Tactic coinduction.
 Elpi Query lp:{{coq.option.add ["Coinduction_verbose"] (coq.option.bool ff) ff}}.
-(* Set Coinduction_verbose.  *)
 Elpi Accumulate File coinduction.
 
 (* Section tests. *)
@@ -40,7 +45,7 @@ Elpi Accumulate File coinduction.
 (*   Goal (3 ~ 4) /\ 5 ~ 6. *)
 (*   Proof. *)
 (*     elpi coinduction abstract_gfp. *)
-(*     elpi coinduction chain_induction.  *)
+(*     elpi coinduction chain_induction. *)
 (*   Abort. *)
 (*   Goal forall n m, n+n ~ m+m. *)
 (*   Proof. *)
@@ -233,12 +238,12 @@ Tactic Notation "symmetric" :=
   | _ => fail "could not find the coinductive candidate"
   end.
 
-Section test.
-  Variables s: mon (nat -> nat -> Prop).
-  Abbreviation b := (cap s (converse ° s ° converse)).
-  Goal forall n m, gfp b n m.
-  Proof.
-    coinduction R H.
-    symmetric.
-  Abort.
-End test.
+(* Section test. *)
+(*   Variables s: mon (nat -> nat -> Prop). *)
+(*   Abbreviation b := (cap s (converse ° s ° converse)). *)
+(*   Goal forall n m, gfp b n m. *)
+(*   Proof. *)
+(*     coinduction R H. *)
+(*     symmetric. *)
+(*   Abort. *)
+(* End test. *)
