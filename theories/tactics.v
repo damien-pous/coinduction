@@ -27,7 +27,7 @@ Set Implicit Arguments.
 (* This is a workaround until https://github.com/LPCIC/coq-elpi/issues/1136 is fixed. *)
 Ltac refine_cast x t := refine (x (_: t)).
 Ltac refine_cast2 x t t' := refine (x (_: t) (_: t')).
-
+Ltac clear_dep x := clear dependent x.
 
 (** loading elpi code ; to enable debugging messages, use [Set Coinduction_verbose] *)
 Elpi Tactic coinduction.
@@ -238,12 +238,12 @@ Tactic Notation "symmetric" :=
   | _ => fail "could not find the coinductive candidate"
   end.
 
-(* Section test. *)
-(*   Variables s: mon (nat -> nat -> Prop). *)
-(*   Abbreviation b := (cap s (converse ° s ° converse)). *)
-(*   Goal forall n m, gfp b n m. *)
-(*   Proof. *)
-(*     coinduction R H. *)
-(*     symmetric. *)
-(*   Abort. *)
-(* End test. *)
+Section test.
+  Variables s: mon (nat -> nat -> Prop).
+  Abbreviation b := (cap s (converse ° s ° converse)).
+  Goal forall n m, gfp b n m.
+  Proof.
+    coinduction R H.
+    symmetric.
+  Abort.
+End test.

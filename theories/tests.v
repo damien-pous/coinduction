@@ -90,8 +90,10 @@ Section sym_names.
   Goal forall n m, gfp b' (n+m) (m+n).
   Proof.
     coinduction R H.
-    symmetric using (intro R'; lazymatch type of R' with nat -> nat -> Prop => idtac end;
-                     intros; apply (H0 m n)).
+    symmetric using idtac.
+    intro R.
+    lazymatch type of R with nat -> nat -> Prop => idtac end.
+    intros H n m; now apply (H m n).
   Abort.
 End sym_names.
 
@@ -298,16 +300,16 @@ Section shadow.
     specialize (HP 0).
     coinduction R H.
     (* Check HP: 0 = 0. *)
-    Fail pose proof (HP 1).     (* duly failing *)
+    Fail pose proof (HP 1).     (* duly failing (the specialize was wrongly cancelled before)*)
   Abort.
 
   Goal forall R : Chain b, `R 0.
   Proof.
     intro R. specialize (HP 0).
     accumulate as H.
-    Fail pose proof (HP 1).     (* duly failing *)
+    Fail pose proof (HP 1).     (* duly failing (idem) *)
     apply Hb.
-  Qed.                          (* used to fail here: the proof term was ill-typed *)
+  Qed.
 
   Abbreviation b' := (cap s (converse ° s ° converse)).
   Goal forall n m, gfp b' n m.
@@ -315,7 +317,7 @@ Section shadow.
     specialize (HP 0).
     coinduction R H.
     symmetric.
-    Fail pose proof (HP 1).
+    Fail pose proof (HP 1).     (* duly failing (idem) *)
   Abort.
 
 End shadow.

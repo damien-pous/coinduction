@@ -285,11 +285,28 @@ solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
     debug.check "C" C {{T0 lp:A}},
     PP = {eval0 C {{body lp:H (elem lp:R)}}},
     debug.check "PP" PP {{Prop}},
-    PS = prod NR S (r \ prod _ {eval0 C r} (_\ {eval0' C r})),
-    debug.check "PS" PS {{Prop}},
     debug.say "About to apply by_symmetry",
-    % refine {{@by_symmetry _ lp:C lp:B lp:H lp:BH (_: lp:PS) lp:R (_: lp:PP)}} G G'
-    refine.cast2 {{@by_symmetry _ lp:C lp:B lp:H lp:BH lp:R}} PS PP G G'
+    refine.cast2 {{@by_symmetry _ lp:C lp:B lp:H lp:BH lp:R}} _ PP G [GS,GM],
+    % below we cast the first subgoal (the symmetry one) with a nice type
+    % this requires first cleaning the context, which is slightly cumbersome in elpi
+    coq.ltac.set-goal-arguments [trm R,trm S,trm C] G GS GS',
+    coq.ltac.open (simpl.sym NR) GS' GS'',
+    std.append GS'' [GM] G'
   ].
 
+%% continuation of above tactic:
+% 1, do "clear dependent R", so that the name R is free and the context is clean
+func simpl.sym name,goal -> list sealed-goal.
+simpl.sym NR (goal _ _ _ _ [trm R,trm S,trm C] as G) G''' :-
+  coq.ltac.call "clear_dep" [trm R] G [G'] ok,
+  debug.say "Cleaned symmetry goal",
+  coq.ltac.set-goal-arguments [trm S,trm C] G G' G'',
+  coq.ltac.open (simpl.sym' NR) G'' G'''.
+%
+% 2, cast the goal with a nice type
+func simpl.sym' name,goal -> list sealed-goal.
+simpl.sym' NR (goal _ _ P _ [trm S,trm C] as G) G' :-
+  PS = prod NR S (r \ prod _ {eval0 C r} (_\ {eval0' C r})),
+  debug.check "PS" PS {{Prop}},
+  refine.cast {{@Datatypes.id lp:P}} PS G G'.
 
