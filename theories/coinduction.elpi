@@ -138,8 +138,10 @@ reify A N R (prod V T P) TC :- !,
   rabs A V T C TC.
 reify A N R (app RL) AL :-
   debug.say "HOL0",
-  std.split-at N {std.rev RL} L' R', 
-  coq.unify-eq R (app {std.rev R'}) ok,
+  std.split-at N {std.rev RL} L' R',
+  % NOTE: we need backtracking upon failure of the next line,
+  % so that we should raise an error with a helpful message here
+  coq.unify-eq R (app {std.rev R'}) ok, 
   std.rev L' L,
   rhol A L AL.
 
@@ -194,9 +196,25 @@ eval0' (app[{{@hol0}},_,app[{{tuple}},_,X,Y]]) R (app [R,Y,X]).
 %% get a product up-to unification, preserving bound name if possible
 func get.prod term -> name, term, (term -> term).
 get.prod (prod N C F) N C F :- !.
-get.prod P N C F :- coq.unify-eq P (prod N C F) ok.
+get.prod P N C F :-
+  std.assert-ok! (coq.unify-eq P (prod N C F))
+    "coinduction: expecting a universal property (a product)".
 
-
+%% reify a universal property of a chain
+% [reify.chain.prop P NR A B C CB]
+% when [P = forall NR: CB, F R] with [CB = Chain B] and [B: mon S],
+% and [C: T1 A] is a reified term for [F] (i.e., [eval1 C R = F R])
+func reify.chain.prop term -> name, term, term, term, term.
+reify.chain.prop P NR A B C CB :- 
+  get.prod P NR CB F,
+  std.assert-ok! (coq.unify-eq CB {{@Chain lp:S _ lp:B}}) 
+    "coinduction: expecting a universal property of a chain",
+  arity S A N,
+  debug.check "ARITY" A {{Arity}},
+  (pi r \ decl r NR CB ==> reify A N {{`lp:r}} (F r) C'),
+  reified->term C' C,
+  debug.check "C" C {{T1 lp:A}}.
+  
 %% apply a lemma and cast the resulting goal, through the Ltac wrapper [refine_cast] (see tactics.v). 
 %% this is a workaround until https://github.com/LPCIC/coq-elpi/issues/1136 is fixed. 
 func refine.cast term, term, goal -> list sealed-goal.
@@ -233,13 +251,7 @@ solve (goal _ _ P0 _ [str "chain_induction"] as G) G' :- !,
   % verbose =>
   @ltacfail! 0 => std.do! [
     debug.say "START",
-    get.prod P0 NR CB P,
-    coq.unify-eq CB {{@Chain lp:S _ lp:B}} ok,
-    arity S A N,
-    debug.check "ARITY" A {{Arity}},
-    (pi r \ decl r NR CB ==> reify A N {{`lp:r}} (P r) C'),
-    reified->term C' C,
-    debug.check "C" C {{T1 lp:A}},
+    reify.chain.prop P0 NR A B C CB,
     PP = prod NR CB (r \
            prod _ {eval1 C {{`lp:r}}}
                (_\ {eval1 C {{body lp:B `lp:r}}})),
@@ -254,13 +266,7 @@ solve (goal _ _ P0 _ [str "chain_pinduction"] as G) G' :- !,
   % verbose =>
   @ltacfail! 0 => std.do! [
     debug.say "START",
-    get.prod P0 NR CB P,
-    coq.unify-eq CB {{@Chain lp:S _ lp:B}} ok,
-    arity S A N,
-    debug.check "ARITY" A {{Arity}},
-    (pi R \ decl R NR CB ==> reify A N {{`lp:R}} (P R) C'),
-    reified->term C' C,
-    debug.check "C" C {{T1 lp:A}},
+    reify.chain.prop P0 NR A B C CB,
     PP = prod NR CB (r \ {eval1' C {{`lp:r}} {{body lp:B `lp:r}}}),
     debug.check "PP" PP {{Prop}},
     debug.say "About to apply chain_pinduction",
@@ -273,9 +279,8 @@ solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
   % verbose =>
   @ltacfail! 0 => std.do! [
     debug.say "SYMMETRY",
-    type.check R {{Chain lp:B}},
+    type.check R {{@Chain lp:S _ lp:B}},
     decl R NR _,
-    type.check B {{mon lp:S}},
     arity S A N,
     debug.check "ARITY" A {{Arity}},
     std.assert! (N = 2) "not a binary relation",
@@ -298,7 +303,8 @@ solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
 % 1, do "clear dependent R", so that the name R is free and the context is clean
 func simpl.sym name,goal -> list sealed-goal.
 simpl.sym NR (goal _ _ _ _ [trm R,trm S,trm C] as G) G''' :-
-  coq.ltac.call "clear_dep" [trm R] G [G'] ok,
+  std.assert-ok! (coq.ltac.call "clear_dep" [trm R] G [G'])
+    "could not clear the candidate in the symmetry requirement",
   debug.say "Cleaned symmetry goal",
   coq.ltac.set-goal-arguments [trm S,trm C] G G' G'',
   coq.ltac.open (simpl.sym' NR) G'' G'''.
