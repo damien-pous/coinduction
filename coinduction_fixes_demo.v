@@ -54,7 +54,7 @@ Section shadowing.
   Proof.
     intro R. specialize (HP 0).
     (* HP : 0 = 0 *)
-    accumulate H.
+    accumulate as H.
     Check HP.
     (* master:  HP : forall n : nat, n = n     <- the section hypothesis is back
        now:     HP : 0 = 0 *)
@@ -131,7 +131,7 @@ Section symmetric_names.
          (forall n m : nat, n = m -> R0 n m) -> forall n m : nat, n = m -> R0 m n
        goal 2 (unchanged):
          forall n m : nat, n = m -> s `R n m *)
-    { intros.
+    { intros R0 H0 n m H1.
       (* master:  H0 : forall b b0 : nat, b = b0 -> R0 b b0
                   b, b0 : nat
                   b1 : b = b0
