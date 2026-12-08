@@ -1,19 +1,11 @@
 -arg -w -arg -undo-batch-mode
 
 -R theories/ Coinduction
--I src/
-
--generate-meta-for-package rocq-coinduction
 
 theories/lattice.v
 theories/tower.v
 theories/rel.v
+theories/reification.v
 theories/tactics.v
 theories/tests.v
 theories/all.v
-
-src/reification.ml
-src/reification.mli
-src/reification_g.mlg
-src/reification_g.mli
-src/plugin.mlpack

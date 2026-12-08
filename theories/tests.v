@@ -3,15 +3,13 @@
 
 Require Import all.
 Import CoindNotations.
-    
+
 Section s.
 
   (** on binary relations on natural numbers *)
   Variables b c s: mon (nat -> nat -> Prop).
   Infix "~" := (gfp b) (at level 70).
-  Notation "x ≡[ R ] y" := (`R x y) (at level 70, only parsing).
-  Notation "x ≡ y" := (` _ x y) (at level 70, only printing).
-  Notation "x [≡] y" := (b ` _ x y) (at level 70).
+  Notation "x [≡] y" := (b ` _ x y) (at level 70, only printing).
   Goal 5 ~ 6.
   Proof.
     coinduction R H.
@@ -42,20 +40,18 @@ Section s.
   Proof.
     Fail coinduction R H.       (* duly failing: several gfps *)
   Abort.
-
   
   Goal 5 ~ 6.
   Proof.
     coinduction R H.
-    cut (4 ≡[R] 5). admit.
-    accumulate H'.
-    cut (3 ≡[R] 2). admit.
-    accumulate H''. 
-    cut ((forall x, x ≡[R] 1) /\ 0 ≡[R] 18). admit.
-    accumulate [H''' H'''']. 
+    cut (`R 4 5). admit.
+    accumulate as H'.
+    cut (`R 3 2). admit.
+    accumulate as H''. 
+    cut ((forall x, `R x 1) /\ `R 0 18). admit.
+    accumulate as [H''' H''''].
   Abort.
 
-  (*TMP
   Abbreviation b' := (cap s (converse ° s ° converse)).
   Goal forall n m, gfp b' n m.
   Proof.
@@ -71,18 +67,32 @@ Section s.
   Proof.
     Fail symmetric.
     coinduction R H.
-    Fail symmetric.             (* TOFIX: message (problem is that "tac1;[tac2|]" 
-                                   fails to report the error messages from tac2) *)
-    symmetric using idtac.
+    Fail symmetric.
+    symmetric using idtac. 
     Fail default_sym_tac.
   Abort.  
-  Goal forall n m, (forall a, gfp b' (n+a) (a+m)) /\ (forall b, gfp b' (b+m) (n+b)).
+  Goal forall n m, (forall a, gfp b' (n+a) (a+m)) /\ (forall k, gfp b' (k+m) (n+k)).
   Proof.
     coinduction R H.
     symmetric. 
   Abort.
-  *)
 End s.
+
+(** [symmetric] states the symmetry requirement in a user-friendly way:
+    with the user's bound names, and a plain relation type *)
+Section sym_names.
+  Variable s : mon (nat -> nat -> Prop).
+  Abbreviation b' := (cap s (converse ° s ° converse)).
+  Goal forall n m, gfp b' (n+m) (m+n).
+  Proof.
+    coinduction R H.
+    symmetric using idtac.
+    intro R.
+    (* only up to reversible coercions... *)
+    (* lazymatch type of R with nat -> nat -> Prop => idtac end. *)
+    intros H n m; now apply (H m n).
+  Abort.
+End sym_names.
 
 (** support for heterogeneous relations of arbitrary arity *)
 Section h.
@@ -92,9 +102,9 @@ Section h.
   Proof.
     coinduction R H.
     cut (forall c, `R 3 c (inr c) tt). admit.
-    accumulate H'.
+    accumulate as H'.
     cut (forall n, `R n false (inl n) tt). admit.
-    accumulate H''.
+    accumulate as H''.
   Abort.
 End h.
 
@@ -108,7 +118,7 @@ Section h.
   Proof.
     coinduction R H.
     cut (forall n x, `R _ (f n) x). admit.
-    accumulate H'. 
+    accumulate as H'. 
   Abort.
 End h.
 
@@ -119,6 +129,7 @@ Variable X : Type.
 Variable b : mon (X -> Prop).
 (*TMP
 Goal forall x, gfp b x -> gfp b x.
+Proof.
   intros.
   step.
   unstep.
@@ -128,6 +139,7 @@ Goal forall x, gfp b x -> gfp b x.
 Qed.
 
 Goal forall (R : Chain b) x, elem R x -> elem R x.
+Proof.
   intros.
   step.
   (* Note: we cannot unstep, we cannot step in the hypothesis *)
@@ -144,12 +156,12 @@ Variable X : Type.
 Variable b c: mon (X -> Prop).
 
 Goal forall x, gfp b x -> gfp b x.
-  intro.
-  coinduction P H.              (* note how the gfp is kept in the hypothesis *)
+Proof.
+  coinduction P H.    (* note how the gfp is kept in the hypothesis *)
 Abort.
 
 Goal forall x, gfp b x -> gfp c x.
-  intro.
+Proof.
   coinduction P H.  
 Abort.
 
@@ -160,29 +172,151 @@ Section m.
 
 Variable X : Type.
 Variable b c: mon (X -> Prop).
-Definition gfpb := gfp b.
-  
+Let gfpb := gfp b: X -> Prop.
 Goal forall x, gfpb x.
-  intro.
-  Fail coinduction P H.         (* duly failing: gfpb not recognised *)
-  coinduction P H for gfpb.
+Proof.
+  coinduction P H.
 Abort.
 
 Goal forall x, gfp b x /\ gfpb x.
-  intro.
-  Fail coinduction P H.         (* duly failing: gfpb not recognised *)
-  coinduction P H for gfpb.
+Proof.
+  coinduction P H.
 Abort.
 
 Goal forall x, gfpb x /\ gfp c x.
+Proof.
   intro.
-  Fail coinduction P H.          (* duly failing: gfpb not recognised *)
-  Fail coinduction P H for gfpb.     (* duly failing: two gfps) *)
+  Fail coinduction P H.         (* duly failing: two gfps *)
 Abort.
 
 Goal forall x, gfpb x /\ True.
+Proof.
   intro.
-  Fail coinduction P H for gfpb.     (* duly failing: True is not a gfp *)
+  Fail coinduction P H.         (* duly failing: True is not a gfp *)
 Abort.
 
 End m.
+
+(** parametric named gfps *)
+Section s.  
+  Variable W : Type -> Type.
+  Variable b : forall {X}, mon (W X -> W X -> Prop).  
+  Let bisim {X} := gfp (@b X): W X -> W X -> Prop.
+  Variable X: Type.
+
+  Goal forall t u, @bisim X t u.
+  Proof.
+    coinduction r cih.
+  Abort.
+End s.
+
+(** dependent+parametric+named *)
+Section s.  
+  Variable T: nat -> Type.
+  Variable f: forall n, T n.
+  Variable b: forall {X}, mon (forall n, list X -> T n -> T (n+n) -> Prop).
+  Let bisim {X} := gfp (@b X): forall n, list X -> T n -> T (n+n) -> Prop.
+  Variable X: Type.
+
+  Goal forall n l t u, @bisim X n l t u.
+  Proof.
+    coinduction r cih.
+  Abort.
+End s.
+
+(** indexed *)
+Section i.
+  Variable T : Type.
+  (* The endo itself depends on a value
+     Use case in itrees: flags enable/disable rules so that strong, weak and expansions are defined at once.
+   *)
+  Variable b : bool -> mon (T -> T -> Prop).
+  Definition bisim flag := gfp (b flag).
+  Definition sbisim := bisim false.
+  Definition wbisim := bisim true.
+
+  Goal forall t u, bisim true t u.
+  Proof.
+    coinduction r cih.
+  Abort.
+
+  Goal forall t u, wbisim t u.
+  Proof.
+    coinduction r cih.
+  Abort.
+
+  Goal forall flag t u, bisim flag t u.
+  Proof.
+    Fail coinduction r cih.     (* duly failing: flag should be fixed and introduced first *)
+    intro flag.
+    coinduction r cih.
+  Abort.
+End i.
+
+(** Naming relations *)
+Section n.
+
+  Variable T : Type.
+  Definition prop := Prop.
+  Definition pred B := B -> prop.
+  Definition rel A B := A -> pred B.
+
+  Variable b : mon (rel T T).
+
+  Goal forall t u, gfp b t u.
+  Proof.
+    coinduction r cih.
+  Abort.
+    
+End n.
+
+(** bad arities *)
+(* TMP: no longer that easy to illustrate bad arities
+Section n.
+
+  Variables (L: CompleteLattice.type).
+  Variable b : mon (nat -> L).
+
+  Goal forall n: nat, gfp b n.
+  Proof.
+    Fail coinduction r cih.
+  Abort.
+    
+End n.
+ *)
+
+(** hypotheses shadowing a section variable (e.g., after [specialize]) are
+    kept in the new goals, rather than replaced by the section variable *)
+Section shadow.
+
+  Variable b : mon (nat -> Prop).
+  Variable s : mon (nat -> nat -> Prop).
+  Hypothesis HP : forall n : nat, n = n.
+  Hypothesis Hb : forall (R : Chain b) n, b `R n.
+
+  Goal forall n, gfp b n.
+  Proof.
+    specialize (HP 0).
+    coinduction R H.
+    (* Check HP: 0 = 0. *)
+    Fail pose proof (HP 1).     (* duly failing (the specialize was wrongly cancelled before)*)
+  Abort.
+
+  Goal forall R : Chain b, `R 0.
+  Proof.
+    intro R. specialize (HP 0).
+    accumulate as H.
+    Fail pose proof (HP 1).     (* duly failing (idem) *)
+    apply Hb.
+  Qed.
+
+  Abbreviation b' := (cap s (converse ° s ° converse)).
+  Goal forall n m, gfp b' n m.
+  Proof.
+    specialize (HP 0).
+    coinduction R H.
+    symmetric.
+    Fail pose proof (HP 1).     (* duly failing (idem) *)
+  Abort.
+
+End shadow.

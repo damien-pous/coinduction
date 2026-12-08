@@ -1,0 +1,329 @@
+%% [type.check R T] attempts to show [R: T], unifying elpi variables if necessary
+%
+func type.check term -> term.
+type.check R T :- std.assert-ok! (coq.typecheck R T) "given constr does not typecheck".
+
+%% debugging flag
+pred verbose .
+verbose :- coq.option.get ["Coinduction_verbose"] (coq.option.bool tt).
+
+func if-verbose (func) -> .
+if-verbose P :- verbose, !, P.
+if-verbose _.
+
+%% printing debugging messages
+func debug.say string ->.
+debug.say S :- if-verbose (coq.notice S).
+%% with an additional term
+func debug.say.term string,term ->.
+debug.say.term S U :-
+  if-verbose (coq.notice {std.string.concat " " [S,"=",{coq.term->string U}]}).
+%% with an additional typechecking constraint
+func debug.check string,term,term ->.
+debug.check S U T :-
+  if-verbose 
+  (coq.notice {std.string.concat " " [S,"=",{coq.term->string U},":",{coq.term->string T}]},
+  type.check U T).
+
+%% [find.gfp P B] looks for an occurrence of [gfp ?B] in [P], modulo conversion, and returns [B]
+%
+func find.gfp term -> term.
+%
+find.gfp {{lp:P /\ _}} B :- !, find.gfp P B.
+find.gfp (prod X S P) B :- !,  pi x \ decl x X S ==> find.gfp (P x) B.
+% easy case: when gfp occurs explicitly
+find.gfp (app [{{@gfp}},_,B|_]) B :- !.
+% harder case: when gfp occurs under an other name
+% in that case we must guess how many arguments to skip before finding it
+find.gfp (app L) B :- xfind.gfp {std.rev L} B, !.
+find.gfp P _ :- coq.error "did not recognise a gfp: " {coq.term->string P}.
+
+%% [xfind.gfp L B] tries to recognise [gfp ?B] as a partial application of [L]
+% L is given reversed so that it is easier to pop elements from the end:
+% xfind.gfp [X3,X2,X1] tries [app [X1,X2,X3]] first, then [app [X1,X2]], then [app [X1]]
+%
+func xfind.gfp list term -> term.
+%
+xfind.gfp nil _ :- !, fail.
+xfind.gfp L B :- coq.unify-eq (app {std.rev L}) {{gfp lp:B}} ok, !.
+xfind.gfp (_::L) B :- xfind.gfp L B.
+
+%% [unify.gfps R S] attempts to unify the rocq terms [R] and [S]
+%
+func unify.gfps term, term ->.
+unify.gfps R S :- coq.unify-eq R S ok, !.
+unify.gfps R S :- coq.error "found two distinct gfps:\n" {coq.term->string R} "\nand\n" {coq.term->string S}.
+
+%% [arity S A N] computes the arity of relation type [S: PO.type]
+% A: Arity
+% N: int  N = |A|
+% S ≡ REL A
+%
+func arity term -> term, int.
+arity T A N :-
+  xarity {{PO.sort lp:T}} A N, 
+  debug.check "ARITY" A {{Arity}}.
+%% same thing with [S: Type]
+func xarity term -> term, int.
+xarity (prod V S T) (app [{{ABS}},S,fun V S A]) N':- !,
+  pi x \ decl x V S ==> xarity (T x) (A x) N, N' is N + 1.
+xarity {{Prop}} {{PRP}} 0 :- !.
+xarity T A N :- whd1 T T', !, if (T = T') (fail) (xarity T' A N).
+xarity T _ _ :- coq.error "unrecognised arity:" {coq.term->string T}.
+
+%% [abstract.gfp N R S P P']
+% replace positive occurrences of [R] (of arity [N]) in [P] by [S]
+% used with R=[gfp b] to abstract [gfp b] into an element of the chain of b 
+func abstract.gfp int, term, term, term -> term.
+abstract.gfp N R S {{lp:P /\ lp:Q}} {{lp:P' /\ lp:Q'}} :- !,
+  abstract.gfp N R S P P', abstract.gfp N R S Q Q'.
+abstract.gfp N R S (prod V T P) (prod V T P') :- !,
+  pi x \ decl x V T ==> abstract.gfp N R S (P x) (P' x).
+abstract.gfp N R S (app RL) (app [S|L]) :- 
+  std.split-at N {std.rev RL} L' R', !,
+  R'' = app {std.rev R'},
+  unify.gfps R R'',
+  debug.say "C",
+  std.rev L' L.
+abstract.gfp _ _ _ P _ :-
+  coq.error "unrecognised subterm: " {coq.term->string P}.
+
+
+%% elpi type for reified terms, which can be of Rocq type either [T0] or [T1]
+kind reified type.
+type r0 term -> reified.
+type r1 term -> reified.
+
+%% from elpi reified terms to [T1] Rocq terms 
+func reified->term reified -> term.
+reified->term (r1 C) C.
+reified->term (r0 C) {{t0t1 lp:C}}.
+
+%% application nodes as reified terms
+func rhol term, list term -> reified.
+rhol A L (r0 (app [{{@hol0}}, A, app [{{tuple}},A|L]])).
+
+%% conjunction of reified terms
+func rcnj term, reified, reified -> reified.
+rcnj A (r0 C) (r0 D) (r0 (app [{{@cnj0}}, A, C, D])) :- !.
+rcnj A C D (r1 (app [{{@cnj1}}, A, C', D'])) :- reified->term C C', reified->term D D'.
+
+%% universal quantification on reified terms
+func rabs term, name, term, (term -> reified) -> reified.
+rabs A V T (x \ r0 (C x)) (r0 (app [{{@abs0}}, A, T, fun V T C])) :- !.
+rabs A V T (x \ r1 (C x)) (r1 (app [{{@abs1}}, A, T, fun V T C])) :- !.
+
+%% implication on reified terms
+func rimp term, term, reified -> reified.
+rimp A C D (r1 (app [{{@imp1}}, A, C, D'])) :- reified->term D D'.
+
+%% [reify A N R P C] reifies a goal [P] into [C: T0]
+% 
+% A: Arity            the current arity
+% N: int    N=|A|     same as an int
+% R: REL A            the relation under scrutiny(typically [`R] with [R: Chain' B])
+% P: Prop             the current goal
+% ================ 
+% C: T0/T1 A             the reified expression, such that [P ≡ eval{0/1} C R]
+func reify term, int, term, term -> reified.
+%
+reify A N R {{lp:P /\ lp:Q}} CD :- !, 
+  debug.say "CNJ0",
+  reify A N R P C,
+  reify A N R Q D,
+  rcnj A C D CD.
+reify A N R {{lp:P -> lp:Q}} CD :-
+  reify A N R P (r0 C), !,
+  debug.say "IMP1",
+  reify A N R Q D,
+  rimp A C D CD.
+reify A N R (prod V T P) TC :- !,
+  debug.say "ALL0",
+  pi x \ decl x V T ==> reify A N R (P x) (C x),
+  rabs A V T C TC.
+reify A N R (app RL) AL :-
+  debug.say "HOL0",
+  std.split-at N {std.rev RL} L' R',
+  % NOTE: we need backtracking upon failure of the next line,
+  % so that we should raise an error with a helpful message here
+  coq.unify-eq R (app {std.rev R'}) ok, 
+  std.rev L' L,
+  rhol A L AL.
+
+%% evaluation of a reified term in [T0] to a relation [R]
+%% [eval0 C R] just mimics the computation of [eval0] in Rocq, preserving bound names 
+func eval0 term,term -> term.
+eval0 (app[{{@cnj0}},_,C,D]) R {{lp:C' /\ lp:D'}} :- !,
+  eval0 C R C', eval0 D R D'.
+eval0 (app[{{@abs0}},_,_,fun V T C]) R (prod V T C') :- !,
+  pi x \ % decl x V T ==>
+  eval0 (C x) R (C' x).
+eval0 (app[{{@hol0}},_,app[{{tuple}},_|L]]) R (app [R|L]).
+
+%% evaluation of a reified term in [T1] to a relation [R]
+%% [eval1 C R] just mimics the computation of [eval0] in Rocq, preserving bound names 
+func eval1 term,term -> term.
+eval1 (app[{{@t0t1}},_,C]) R C' :- !,
+  eval0 C R C'.
+eval1 (app[{{@cnj1}},_,C,D]) R {{lp:C' /\ lp:D'}} :- !,
+  eval1 C R C', eval1 D R D'.
+eval1 (app[{{@abs1}},_,_,fun V T C]) R (prod V T C') :- !,
+  pi x \ % decl x V T ==>
+  eval1 (C x) R (C' x).
+eval1 (app[{{@imp1}},_,C,D]) R {{lp:C' -> lp:D'}} :- !,
+  eval0 C R C', eval1 D R D'.
+
+%% evaluation of a reified term in [T1] to relations [R] and [S]
+%% [eval1' C R S] just mimics the computation of [eval1'] in Rocq, preserving bound names 
+func eval1' term,term,term -> term.
+eval1' (app[{{@t0t1}},_,C]) R S {{lp:CR -> lp:CS}} :- !,
+  eval0 C R CR,
+  eval0 C S CS.
+eval1' (app[{{@abs1}},_,_,fun V T C]) R S (prod V T C') :- !,
+  pi x \ % decl x V T ==>
+  eval1' (C x) R S (C' x).
+eval1' (app[{{@cnj1}},_,C,D]) R S {{lp:C' /\ lp:D'}} :- !,
+  eval1' C R S C', eval1' D R S D'.
+eval1' (app[{{@imp1}},_,C,D]) R S {{lp:C' -> lp:D'}} :- !,
+  eval0 C R C', eval1' D R S D'.
+
+%% evaluation of the converse of a reified term in [T0] to a relations [R]
+%% [eval0' C R] just mimics the computation of [eval0 ° converse0] in Rocq, preserving bound names 
+func eval0' term,term -> term.
+eval0' (app[{{@cnj0}},_,C,D]) R {{lp:C' /\ lp:D'}} :- !,
+  eval0' C R C', eval0' D R D'.
+eval0' (app[{{@abs0}},_,_,fun V T C]) R (prod V T C') :- !,
+  pi x \ % decl x V T ==>
+  eval0' (C x) R (C' x).
+eval0' (app[{{@hol0}},_,app[{{tuple}},_,X,Y]]) R (app [R,Y,X]).
+
+
+%% get a product up-to unification, preserving bound name if possible
+func get.prod term -> name, term, (term -> term).
+get.prod (prod N C F) N C F :- !.
+get.prod P N C F :-
+  std.assert-ok! (coq.unify-eq P (prod N C F))
+    "coinduction: expecting a universal property (a product)".
+
+%% reify a universal property of a chain
+% [reify.chain.prop P NR A B C CB]
+% when [P = forall NR: CB, F R] with [CB = Chain' B] and [B: mon S],
+% and [C: T1 A] is a reified term for [F] (i.e., [eval1 C R = F R])
+func reify.chain.prop term -> name, term, term, term, term.
+reify.chain.prop P NR A B C CB :- 
+  get.prod P NR CB F,
+  std.assert-ok! (coq.unify-eq CB {{@Chain' lp:S lp:B'}}) 
+    "coinduction: expecting a universal property of a chain",
+  std.assert-ok! (coq.unify-eq B' {{po_morphism.sort lp:B}}) 
+    "coinduction: expecting a chain of a monotone function",  
+  arity S A N,
+  (pi r \ decl r NR CB ==> reify A N {{`lp:r}} (F r) C'),
+  reified->term C' C,
+  debug.check "C" C {{T1 lp:A}}.
+  
+%% apply a lemma and cast the resulting goal, through the Ltac wrapper [refine_cast] (see tactics.v). 
+%% this is a workaround until https://github.com/LPCIC/coq-elpi/issues/1136 is fixed. 
+func refine.cast term, term, goal -> list sealed-goal.
+refine.cast L P G G' :-
+  type.check L _,
+  type.check P {{Prop}},
+  coq.ltac.call "refine_cast" [trm L, trm P] G G' D,
+  if (D = ok) true (coq.error "coinduction: applying" L "failed:" D).
+func refine.cast2 term, term, term, goal -> list sealed-goal.
+refine.cast2 L P P' G G' :-
+  type.check L _,
+  type.check P {{Prop}},
+  type.check P' {{Prop}},
+  coq.ltac.call "refine_cast2" [trm L, trm P, trm P'] G G' D,
+  if (D = ok) true (coq.error "coinduction: applying" L "failed:" D).
+
+%% entrypoint for the abstract_gfp tactic
+solve (goal _ _ P _ [str "abstract_gfp"] as G) G' :- !,
+  % verbose =>
+  @ltacfail! 0 => std.do! [
+    debug.say "START",
+    find.gfp P B,
+    debug.say.term "GFP" B,
+    type.check B {{mon lp:S}},
+    arity S _ N,
+    pi R \ abstract.gfp N {{gfp lp:B}} R P (P' R),
+    P'' = prod `R` {{Chain' (po_morphism.sort lp:B)}} (x\ P' {{`lp:x}}),
+    % refine (app [{{@abstract_gfp}},S,B,(fun `R` S P'),{{_: lp:P''}}]) G G'
+    refine.cast (app [{{@abstract_gfp}},_,B,(fun `R` {{PO.sort lp:S}} P')]) P'' G G'
+].
+
+%% entrypoint for the chain_induction tactic
+solve (goal _ _ P0 _ [str "chain_induction"] as G) G' :- !,
+  % verbose =>
+  @ltacfail! 0 => std.do! [
+    debug.say "START",
+    reify.chain.prop P0 NR A B C CB,
+    PP = prod NR CB (r \
+           prod _ {eval1 C {{`lp:r}}}
+               (_\ {eval1 C {{po_morphism.sort lp:B `lp:r}}})),
+    debug.check "PP" PP {{Prop}},
+    debug.say "About to apply chain_induction",
+    % refine {{@chain_induction lp:A lp:B lp:C (_: lp:PP)}} G G'
+    refine.cast {{@chain_induction lp:A lp:B lp:C}} PP G G'
+  ].
+
+%% entrypoint for the chain_pinduction tactic
+solve (goal _ _ P0 _ [str "chain_pinduction"] as G) G' :- !,
+  % verbose =>
+  @ltacfail! 0 => std.do! [
+    debug.say "START",
+    reify.chain.prop P0 NR A B C CB,
+    PP = prod NR CB (r \ {eval1' C {{`lp:r}} {{po_morphism.sort lp:B `lp:r}}}),
+    debug.check "PP" PP {{Prop}},
+    debug.say "About to apply chain_pinduction",
+    % refine {{@chain_pinduction lp:A lp:B lp:C (_: lp:PP)}} G G'
+    refine.cast {{@chain_pinduction lp:A lp:B lp:C}} PP G G'
+  ].
+
+%% entrypoint for the by_symmetry tactic
+solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
+  % verbose =>
+  @ltacfail! 0 => std.do! [
+    debug.say "SYMMETRY",
+    type.check R {{@Chain' lp:S lp:B'}},
+    std.assert-ok! (coq.unify-eq B' {{po_morphism.sort lp:B}}) 
+      "coinduction: expecting a chain of a monotone function",  
+    decl R NR _,
+    arity S A N,
+    std.assert! (N = 2) "not a binary relation",
+    BHT = {{Symmetrical converse lp:B lp:H}},
+    type.check BHT {{Prop}}, % this line is required for otherwise elaborate-skeleton below loops
+    debug.say "checking that B is symmetric",
+    std.assert-ok! (coq.elaborate-skeleton _ BHT BH)
+       "the gfp is not defined through a symmetric function",
+    debug.say "reifying the goal",
+    reify A N {{lp:B' `lp:R}} P (r0 C),
+    debug.check "C" C {{T0 lp:A}},
+    PP = {eval0 C {{po_morphism.sort lp:H (Celem lp:R)}}},
+    debug.check "PP" PP {{Prop}},
+    debug.say "About to apply by_symmetry",
+    refine.cast2 {{@by_symmetry _ lp:C lp:B lp:H lp:BH lp:R}} _ PP G [GS,GM],
+    % below we cast the first subgoal (the symmetry one) with a nice type
+    % this requires first cleaning the context, which is slightly cumbersome in elpi
+    coq.ltac.set-goal-arguments [trm R,trm S,trm C] G GS GS',
+    coq.ltac.open (simpl.sym NR) GS' GS'',
+    std.append GS'' [GM] G'
+  ].
+
+%% continuation of above tactic:
+% 1, do "clear dependent R", so that the name R is free and the context is clean
+func simpl.sym name,goal -> list sealed-goal.
+simpl.sym NR (goal _ _ _ _ [trm R,trm S,trm C] as G) G''' :-
+  std.assert-ok! (coq.ltac.call "clear_dep" [trm R] G [G'])
+    "could not clear the candidate in the symmetry requirement",
+  debug.say "Cleaned symmetry goal",
+  coq.ltac.set-goal-arguments [trm S,trm C] G G' G'',
+  coq.ltac.open (simpl.sym' NR) G'' G'''.
+%
+% 2, cast the goal with a nice type
+func simpl.sym' name,goal -> list sealed-goal.
+simpl.sym' NR (goal _ _ P _ [trm S,trm C] as G) G' :-
+  PS = prod NR {{PO.sort lp:S}} (r \ prod _ {eval0 C r} (_\ {eval0' C r})),
+  debug.check "PS" PS {{Prop}},
+  refine.cast {{@Datatypes.id lp:P}} PS G G'.
+
