@@ -180,6 +180,15 @@ Tactic Notation "accumulate" :=
 (*   Abort. *)
 (* End test. *)
 
+(** tactic to discharge goals of the shape [inf_closed P] when P is a phi1 predicate *)
+Ltac inf_closed := elpi coinduction inf_closed.
+
+(* Section test. *)
+(*   Goal inf_closed (@Symmetric nat). *)
+(*   Proof. inf_closed. Qed. *)
+(*   Goal inf_closed (@Transitive nat). *)
+(*   Proof. inf_closed. Qed. *)
+(* End test. *)
 
 
 (** performing a single step 
@@ -238,12 +247,12 @@ Tactic Notation "symmetric" :=
   | _ => fail "could not find the coinductive candidate"
   end.
 
-Section test.
-  Variables s: mon (nat -> nat -> Prop).
-  Abbreviation b := (cap s (converse ° s ° converse)).
-  Goal forall n m, gfp b n m.
-  Proof.
-    coinduction R H.
-    symmetric.
-  Abort.
-End test.
+(* Section test. *)
+(*   Variables s: mon (nat -> nat -> Prop). *)
+(*   Abbreviation b := (cap s (converse ° s ° converse)). *)
+(*   Goal forall n m, gfp b n m. *)
+(*   Proof. *)
+(*     coinduction R H. *)
+(*     symmetric. *)
+(*   Abort. *)
+(* End test. *)
