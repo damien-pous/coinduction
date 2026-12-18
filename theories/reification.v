@@ -2,14 +2,14 @@
 
 
 From PartialOrders Require Import lattice.
-Require Import lattice tower rel.
+Require Import lattice tower.
 Import CoindNotations.
 Set Implicit Arguments.
 
 (** simple lemma to abstract the [gfp b] into an arbitrary element of the chain of [b] *)
 Lemma abstract_gfp (X: chain_gfpPO.type) (b: mon X) (P: X -> Prop):
-  (forall x: Chain b, P `x) -> P (gfp b). 
-Admitted.
+  (forall x: Chain b, P `x) -> P (gfp b).
+Proof. by move=>/(_ (chn' (gfp_in_chain b))). Qed.
 
 (** * Arities and relations *)
 
@@ -40,6 +40,7 @@ Abbreviation REL A := (REL' A Prop).
 
 (** corresponding complete lattice structure *)
 Fixpoint REL'CL A (K: CompleteLattice.type): CompleteLattice.axioms_ (REL' A K).
+Proof.
   destruct A=>/=. exact: CompleteLattice.class. 
   set H := fun b => CompleteLattice.Pack (REL'CL (Q b) K).
   set P := (forall b, H b): CompleteLattice.type.

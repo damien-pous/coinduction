@@ -5,30 +5,6 @@ From Coinduction Require Import lattice.
 
 Set Implicit Arguments.
 
-Section s.
-
- Context {X: PO.type}.
-  
- (* (** inf-closed predicates *) *)
- (* Definition inf_closed (P: X -> Prop) := forall T, T <= P -> P (inf T). *)
-
- Lemma inf_closed_cap (P Q: X -> Prop): inf_closed P -> inf_closed Q -> inf_closed (cap P Q).
- Proof.
-   move=>HP HQ T /cap_spec[TP TQ].
-   split=>/=. exact/(HP T). exact/(HQ T).
- Qed.
- Lemma inf_closed_all A (P: A -> X -> Prop): (forall a, inf_closed (P a)) -> inf_closed (fun x => forall a, P a x).
- Proof.
-   move=>HP T TP x Tx a. apply/(HP a T)=>//. by rewrite TP=>y Hy. 
- Qed.
- Lemma inf_closed_impl (P Q: X -> Prop): Proper (leq ==> leq) P -> inf_closed Q -> inf_closed (fun x => P x -> Q x).
- Abort.                         (* already in PartialOrders *)
- Lemma inf_closed_leq (f: X-mon->X): inf_closed (fun x => f x <= x).
- Abort.                         (* already in PartialOrders *)
-
-End s.
-
-
 (* TODO: is there a way to turn [elem] into a coercion? *)
 (** notation protected in a module so that the library stays compatible with [Program],
     where "`" is declared at level 10
@@ -46,15 +22,12 @@ Section s.
  Abbreviation Chain := (Chain b).
  Abbreviation gfp := (gfp b).
  Implicit Type x: Chain.
-
- (** the gfp belongs to the chain *)
- Lemma Chain_gfp: C' b gfp.
- Admitted.
  
  Corollary gfp_prop (P: X -> Prop): (forall x, P `x) -> P gfp.
- Proof. move=>H. exact: (H (exist _ _ Chain_gfp)). Qed.
+ Proof. move=>H. exact: (H (exist _ _ (gfp_in_chain b))). Qed.
  
- (** tower induction principle (just a rephrasing of induction on the Chain predicate *)
+ (** tower induction principle (just a rephrasing of induction on the Chain predicate)
+     we do not use [tower'] from PartialOrders because we do not need to restrict to the chain *)
  Proposition tower (P: X -> Prop):
    inf_closed P ->
    (forall x, P `x -> P (b `x)) ->
@@ -72,12 +45,10 @@ Section s.
  
  (** [gfp] is below all elements of the chain (by definition) *)
  Lemma gfp_chain x: gfp <= `x.
-   (* Proof. apply: geq_inf. x, x. Qed. *)
- Admitted.
+ Proof. exact: gfp_leq_chain. Qed.
 
  Lemma pfp_gfp: b gfp <= gfp.
- (* Proof. apply b_chain. Qed. *)
- Admitted.
+ Proof. by rewrite gfp_fixpoint. Qed.
  
  (** [gfp] is indeed a fixpoint  *)
  Theorem gfp_fp: b gfp ≡ gfp.
@@ -155,7 +126,7 @@ Section symmetry.
  Proof.
    (* TODO: proof was much nicer before (pointfree) *)
    rewrite symmetrical mcap_o cap_spec. split.
-   rewrite cap_r !compA. apply: eqv_leq=>x. exact/invol.
+   rewrite cap_r. apply: eqv_leq=>x. exact/invol.
    rewrite cap_l=>x. apply i, s. apply: eqv_geq. exact/invol. 
  Qed.
 
@@ -167,19 +138,19 @@ Section symmetry.
  Lemma symmetrical_chain {x: Chain b}: b `x ≡ cap (s `x) (i (s `x)).
  Proof.
    rewrite (symmetrical `x).
- (*   apply:cap_eqv=>//. *)
- (*   cbn. now rewrite invol_chain. *)
- (* Qed. *)
- Admitted.
+   change (cap (s `x) (i (s (i `x))) ≡ cap (s `x) (i (s `x))).
+   apply:cap_eqv=>//.
+   now rewrite invol_chain.
+ Qed.
  
  (** reasoning by symmetry on plain post-fixpoints *)
  Proposition symmetric_pfp x: i x <= x -> x <= s x -> x <= b x.
  Proof.
    intros ix sx. rewrite (symmetrical x).
- (*   apply cap_spec. split. assumption. *)
- (*   cbn. apply switch. rewrite ix at 1. apply switch in ix. now rewrite <-ix.  *)
-   (* Qed.  *)
- Admitted.
+   change (x <= cap (s x) (i (s (i x)))).
+   apply: leq_cap=>//.
+   apply switch. rewrite {1}ix. apply switch in ix. now rewrite <-ix.
+ Qed.
 
 End symmetry.
 Arguments Symmetrical {_}.

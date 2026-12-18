@@ -1,69 +1,50 @@
 (** * Utilities for working with binary relations  *)
 
 From PartialOrders Require Import lattice.
-From Coinduction Require Import lattice tower.
+From Coinduction Require Import lattice tower reification.
 Import CoindNotations.
 
 Set Implicit Arguments.
 
-         
-(* TODO: 
-   - sharing with relation algebra
- *)
-  
-
 (** * Generic definitions and results about relations *)
-
-(** converse function (an involution) *)
-Program Definition converse {A}: mon (A -> A -> Prop) :=
-  mk_mon (fun R x y => R y x) _.
-Next Obligation. cbv. firstorder. Qed. 
-
-#[export] Instance Involution_converse {A}: Involution (@converse A).
-Proof. now intros ? ?. Qed.
-
-Lemma converse_sup {A I} (f: I -> A -> A -> Prop) P: converse (isup P f) ≡ isup P (fun i => converse (f i)). 
-Proof. exact/invol_sup. Qed.
-
-Lemma converse_cup S (R R': relation S):
-  converse (cup R R') ≡ cup (converse R) (converse R').
-Proof. exact/invol_cup. Qed.
-
-Lemma converse_cap S (R R': relation S):
-  converse (cap R R') ≡ cap (converse R) (converse R').
-Proof. exact/invol_cap. Qed.
-
-(** squaring function *)
-Program Definition square {A}: mon (A -> A -> Prop) := 
-  mk_mon (fun R x y => exists2 z, R x z & R z y) _.
-Next Obligation. cbv. firstorder. Qed. 
-
-Lemma converse_square S (R: relation S):
-  converse (square R) ≡ square (converse R).
-Proof. cbn. firstorder. Qed.
 
 Section s.
   Context {A: Type}.
+  Let AR := ABS A (fun _ => ABS A (fun _ => PRP)). 
           
   (** helpers for proving reflexivity/symmetry/transitivity of chain elements *)
   Lemma inf_closed_reflexive: inf_closed (@Reflexive A).
-  Proof. apply: inf_closed_CL; cbv; firstorder. Qed.
+  Proof.
+    (* TODO: inf_closed tactic *)
+    exact: (inf_closed_eval1 
+            (abs1 (fun x => t0t1 (hol0 (tuple AR x x))))).
+  Qed.
   Lemma inf_closed_symmetric: inf_closed (@Symmetric A).
   Proof.
-    apply: inf_closed_CL; cbv. 2: firstorder.
-    move=>R S RS HR x y xy. by apply RS, HR, RS. 
+    exact: (inf_closed_eval1 
+            (abs1 (fun x => abs1 (fun y => 
+            imp1 (hol0 (tuple AR x y)) (t0t1 (hol0 (tuple AR y x))))))).
   Qed.
   Lemma inf_closed_transitive: inf_closed (@Transitive A).
   Proof.
-    apply: inf_closed_CL; cbv. 2: firstorder eauto.
-    move=>R S RS HR x y z xy yz. apply RS. eapply HR; apply RS; eassumption. 
-  Qed.  
+    exact: (inf_closed_eval1 
+            (abs1 (fun x => abs1 (fun y => abs1 (fun z =>
+            imp1 (hol0 (tuple AR x y)) (imp1 (hol0 (tuple AR y z)) (t0t1 (hol0 (tuple AR x z))))))))).
+  Qed.
+  Lemma preorder_reflexive_transitive: @PreOrder A ≡ cap Reflexive Transitive.
+  Proof. split. by case. by case; split. Qed.
   Lemma inf_closed_preorder: inf_closed (@PreOrder A).
   Proof.
-    apply: inf_closed_CL; cbv. 2: firstorder eauto.
-  Admitted.
+    apply: inf_closed_eqv. by rewrite preorder_reflexive_transitive.
+    apply: inf_closed_cap. exact: inf_closed_reflexive. exact: inf_closed_transitive.
+  Qed.
+  Lemma equivalence_symmetric_preorder: @Equivalence A ≡ cap Symmetric PreOrder.
+  Proof. split. by case. cbn. by move=>[?[??]]; split. Qed.
   Lemma inf_closed_equivalence: inf_closed (@Equivalence A).
-  Admitted.
+  Proof.
+    apply: inf_closed_eqv. by rewrite equivalence_symmetric_preorder.
+    apply: inf_closed_cap. exact: inf_closed_symmetric. exact: inf_closed_preorder.
+  Qed.
 
   Context {b: mon (relation A)}.
 
@@ -71,7 +52,7 @@ Section s.
   #[export] Instance sub_bChain (R: Chain b): subrelation (b `R) `R.
   Proof. exact/(chain_prefixpoint b). Qed.
   #[export] Instance sub_gfp_Chain (R: Chain b): subrelation (gfp b) `R.
-  Admitted.
+  Proof. exact/(gfp_chain b). Qed.
   
   Proposition Reflexive_chain: (forall R: Chain b, Reflexive `R -> Reflexive (b `R)) -> forall R: Chain b, Reflexive `R.
   Proof. apply: tower inf_closed_reflexive. Qed.  
@@ -84,7 +65,6 @@ Section s.
   Proposition Equivalence_chain: (forall R: Chain b, Equivalence `R -> Equivalence (b `R)) -> forall R: Chain b, Equivalence `R.
   Proof. apply: tower inf_closed_equivalence. Qed.
 
-(*TMP
   (** helpers for proving that n-ary functions preserve chain elements *)
   Fixpoint nfun n :=
     match n with
@@ -98,10 +78,12 @@ Section s.
     end.
   Lemma inf_closed_respectful n f g: inf_closed (fun R => respectful_iter n R R f g).
   Proof.
-    induction n=>/=P HP.
-    - apply HP.
-    - intros x y xy. apply IHn. 
-      intros R HR. apply HP. apply HR. apply xy, HR.
+    induction n=>/=. 
+    - exact: (inf_closed_eval1 (t0t1 (hol0 (tuple AR f g)))).
+    - apply: inf_closed_all=>/=a. 
+      apply: inf_closed_all=>/=a'. 
+      apply: inf_closed_impl. cbn. clear=>f g fg; exact: fg.
+      exact: IHn. 
   Qed.
   Corollary inf_closed_proper n f: inf_closed (fun R => Proper (respectful_iter n R R) f).
   Proof. apply inf_closed_respectful. Qed.
@@ -109,15 +91,15 @@ Section s.
   Proposition Proper_chain n f:
     (forall R: Chain b, Proper (respectful_iter n `R `R) f -> Proper (respectful_iter n (b `R) (b `R)) f) ->
     forall R: Chain b, Proper (respectful_iter n `R `R) f.
-  Proof. exact (tower (inf_closed_proper n f)). Qed.
+  Proof. exact (tower _ (inf_closed_proper n f)). Qed.
 
   Definition Proper1_chain f:
-    (forall R: Chain b, Proper (`R ≡> `R) f -> Proper (b `R ≡> b `R) f) ->
-    forall R: Chain b, Proper (`R ≡> `R) f := Proper_chain 1 f.
+    (forall R: Chain b, Proper (`R ==> `R) f -> Proper (b `R ==> b `R) f) ->
+    forall R: Chain b, Proper (`R ==> `R) f := Proper_chain 1 f.
 
   Definition Proper2_chain f:
-    (forall R: Chain b, Proper (`R ≡> `R ≡> `R) f -> Proper (b `R ≡> b `R ≡> b `R) f) ->
-    forall R: Chain b, Proper (`R ≡> `R ≡> `R) f := Proper_chain 2 f.
+    (forall R: Chain b, Proper (`R ==> `R ==> `R) f -> Proper (b `R ==> b `R ==> b `R) f) ->
+    forall R: Chain b, Proper (`R ==> `R ==> `R) f := Proper_chain 2 f.
 
   (** symmetry arguments *)
 
@@ -129,7 +111,7 @@ Section s.
     Variable R: Chain b.
   
     Lemma Sym_converse: converse `R ≡ `R.
-    Proof. apply invol_chain. Qed.
+    Proof. exact: invol_chain. Qed.
   
     Lemma Sym_biff x y: b `R x y <-> s `R x y /\ s `R y x.
     Proof. exact (symmetrical_chain (x:=R) x y). Qed.
@@ -138,7 +120,10 @@ Section s.
     Proof. intros H x. now apply Sym_biff; split. Qed.
   
     Lemma Sym_Transitive_chain: Transitive (s `R) -> Transitive (b `R).
-    Proof. intros H x y z. rewrite 3Sym_biff. intuition; etransitivity; eauto. Qed.
+    Proof.
+      move=>H x y z /Sym_biff xy /Sym_biff yz. apply/Sym_biff.
+      intuition; etransitivity; eauto.
+    Qed.
   
     Lemma Sym_respectful_chain n f g:
       respectful_iter n (b `R) (s `R) f g ->
@@ -148,7 +133,7 @@ Section s.
       induction n; cbn; intros H H'.
       - now apply Sym_biff. 
       - intros x y xy. apply IHn. apply H, xy.
-        apply H'. revert xy. rewrite 2Sym_biff. tauto.
+        apply H'. apply/Sym_biff. move:xy=>/Sym_biff. tauto.
     Qed.
     
     Corollary Sym_Proper_chain n f: Proper (respectful_iter n (b `R) (s `R)) f -> Proper (respectful_iter n (b `R) (b `R)) f.
@@ -176,5 +161,5 @@ Section s.
      forall R: Chain b, Proper (respectful_iter n `R `R) f.
    Proof. intro. apply Proper_chain. intros. apply Sym_Proper_chain; auto. Qed.
   End sym.
-*)
+
 End s.
