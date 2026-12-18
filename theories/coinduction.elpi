@@ -128,21 +128,21 @@ rimp A C D (r1 (app [{{@imp1}}, A, C, D'])) :- reified->term D D'.
 func reify term, int, term, term -> reified.
 %
 reify A N R {{lp:P /\ lp:Q}} CD :- !, 
-  debug.say "CNJ0",
+  debug.say "CNJ",
   reify A N R P C,
   reify A N R Q D,
   rcnj A C D CD.
 reify A N R {{lp:P -> lp:Q}} CD :-
   reify A N R P (r0 C), !,
-  debug.say "IMP1",
+  debug.say "IMP",
   reify A N R Q D,
   rimp A C D CD.
 reify A N R (prod V T P) TC :- !,
-  debug.say "ALL0",
+  debug.say "ALL",
   pi x \ decl x V T ==> reify A N R (P x) (C x),
   rabs A V T C TC.
 reify A N R (app RL) AL :-
-  debug.say "HOL0",
+  debug.say "HOL",
   std.split-at N {std.rev RL} L' R',
   % NOTE: we need backtracking upon failure of the next line,
   % so that we should raise an error with a helpful message here
@@ -327,3 +327,17 @@ simpl.sym' NR (goal _ _ P _ [trm S,trm C] as G) G' :-
   debug.check "PS" PS {{Prop}},
   refine.cast {{@Datatypes.id lp:P}} PS G G'.
 
+
+%% entrypoint for the inf_closed tactic
+solve (goal _ _ {{inf_closed lp:P}} _ [str "inf_closed"] as G) G' :- !,
+  verbose =>
+  @ltacfail! 0 => std.do! [
+    debug.say "START",
+    coq.unify-eq P (fun NR S F) ok,
+    arity S A N,
+    (pi r \ decl r NR S ==> reify A N r (F r) C'),
+    reified->term C' C,
+    debug.check "C" C {{T1 lp:A}},
+    debug.say "About to apply inf_closed_eval1",
+    refine {{@inf_closed_eval1 lp:A lp:C}} G G'
+  ].
