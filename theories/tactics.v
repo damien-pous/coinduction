@@ -18,7 +18,7 @@ we provide three tactics:
     see [ocaml_tactics.v] for the former version, with a dedicated ocaml plugin *)
 
 From PartialOrders Require Import lattice.
-From Coinduction Require Import lattice tower rel reification.
+From Coinduction Require Import lattice tower reification.
 From elpi Require Import elpi.
 From Coinduction Extra Dependency "coinduction.elpi" as coinduction.
 Import CoindNotations.

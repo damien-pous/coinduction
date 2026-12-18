@@ -5,8 +5,8 @@
 
 theories/lattice.v
 theories/tower.v
-theories/rel.v
 theories/reification.v
 theories/tactics.v
+theories/rel.v
 theories/tests.v
 theories/all.v

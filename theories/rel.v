@@ -1,7 +1,7 @@
 (** * Utilities for working with binary relations  *)
 
 From PartialOrders Require Import lattice.
-From Coinduction Require Import lattice tower reification.
+From Coinduction Require Import lattice tower tactics.
 Import CoindNotations.
 
 Set Implicit Arguments.
@@ -10,33 +10,20 @@ Set Implicit Arguments.
 
 Section s.
   Context {A: Type}.
-  Let AR := ABS A (fun _ => ABS A (fun _ => PRP)). 
           
   (** helpers for proving reflexivity/symmetry/transitivity of chain elements *)
   Lemma inf_closed_reflexive: inf_closed (@Reflexive A).
-  Proof.
-    (* TODO: inf_closed tactic *)
-    exact: (inf_closed_eval1 
-            (abs1 (fun x => t0t1 (hol0 (tuple AR x x))))).
-  Qed.
+  Proof. inf_closed. Qed.
   Lemma inf_closed_symmetric: inf_closed (@Symmetric A).
-  Proof.
-    exact: (inf_closed_eval1 
-            (abs1 (fun x => abs1 (fun y => 
-            imp1 (hol0 (tuple AR x y)) (t0t1 (hol0 (tuple AR y x))))))).
-  Qed.
+  Proof. inf_closed. Qed.
   Lemma inf_closed_transitive: inf_closed (@Transitive A).
-  Proof.
-    exact: (inf_closed_eval1 
-            (abs1 (fun x => abs1 (fun y => abs1 (fun z =>
-            imp1 (hol0 (tuple AR x y)) (imp1 (hol0 (tuple AR y z)) (t0t1 (hol0 (tuple AR x z))))))))).
-  Qed.
+  Proof. inf_closed. Qed.
   Lemma preorder_reflexive_transitive: @PreOrder A ≡ cap Reflexive Transitive.
   Proof. split. by case. by case; split. Qed.
   Lemma inf_closed_preorder: inf_closed (@PreOrder A).
   Proof.
     apply: inf_closed_eqv. by rewrite preorder_reflexive_transitive.
-    apply: inf_closed_cap. exact: inf_closed_reflexive. exact: inf_closed_transitive.
+    rewrite /=/Reflexive/Transitive. cbn. inf_closed. 
   Qed.
   Lemma equivalence_symmetric_preorder: @Equivalence A ≡ cap Symmetric PreOrder.
   Proof. split. by case. cbn. by move=>[?[??]]; split. Qed.
@@ -79,7 +66,7 @@ Section s.
   Lemma inf_closed_respectful n f g: inf_closed (fun R => respectful_iter n R R f g).
   Proof.
     induction n=>/=. 
-    - exact: (inf_closed_eval1 (t0t1 (hol0 (tuple AR f g)))).
+    - inf_closed.
     - apply: inf_closed_all=>/=a. 
       apply: inf_closed_all=>/=a'. 
       apply: inf_closed_impl. cbn. clear=>f g fg; exact: fg.

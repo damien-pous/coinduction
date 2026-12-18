@@ -330,11 +330,11 @@ simpl.sym' NR (goal _ _ P _ [trm S,trm C] as G) G' :-
 
 %% entrypoint for the inf_closed tactic
 solve (goal _ _ {{inf_closed lp:P}} _ [str "inf_closed"] as G) G' :- !,
-  verbose =>
+  % verbose =>
   @ltacfail! 0 => std.do! [
     debug.say "START",
     coq.unify-eq P (fun NR S F) ok,
-    arity S A N,
+    xarity S A N,
     (pi r \ decl r NR S ==> reify A N r (F r) C'),
     reified->term C' C,
     debug.check "C" C {{T1 lp:A}},
