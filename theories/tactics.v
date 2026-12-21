@@ -197,8 +197,8 @@ Ltac inf_closed := elpi coinduction inf_closed.
     (equivalent to [accumulate _], except that we do not deal with composite candidates and the coinductive proof need not be started) *)
 Ltac step :=
 match goal with
-| |- context [gfp ?b] => apply (pfp_gfp b)
-| |- context [` ?R] => apply (b_chain R)
+| |- context [gfp ?b] => apply: (pfp_gfp b)
+| |- context [` ?R] => apply: (b_chain _ R)
 end.
 
 Ltac step_in h :=
@@ -210,7 +210,7 @@ Tactic Notation "step" "in" ident(h) := step_in h.
 
 Ltac unstep :=
 match goal with
-| |- context [gfp ?b] => apply (gfp_pfp b)
+| |- context [gfp ?b] => apply: (gfp_pfp b)
 end.
 
 Ltac unstep_in h :=
