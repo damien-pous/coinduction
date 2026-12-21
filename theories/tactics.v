@@ -1,7 +1,7 @@
 (** * Tactics for coinductive n-ary relations *)
 
 (**
-we provide three tactics:
+we provide three main tactics:
 - [coinduction R H] to start a proof by coinduction 
   [R] is a name for the bisimulation candidate,
   [H] is an introduction pattern for the properties of the candidate
@@ -12,6 +12,11 @@ we provide three tactics:
   A tactic [tac] for solving the symmetry requirement may be passed as follows:
   [symmetric using tac]
   (by default, we use solve[clear;firstorder])
+
+and two auxiliary tactics:
+- [chain_induction], to perform proofs by induction on the chain
+  (on universal statements about that chain)
+- [inf_closed], to show that a given property of relations is inf_closed
 *)
 
 (** in this file the tactics are defined using elpi,
@@ -77,6 +82,29 @@ Elpi Accumulate File coinduction.
 (*   Abort. *)
 (* End tests. *)
 
+
+(** tactic to discharge goals of the shape [inf_closed P] when P is a phi1 predicate
+    (cf. reification.v for the syntax; essentially a Horn clause with conjuncions and universal quantifiers) *)
+Ltac inf_closed := elpi coinduction inf_closed.
+
+(* Section test. *)
+(*   Goal inf_closed (@Symmetric nat). *)
+(*   Proof. inf_closed. Qed. *)
+(*   Goal inf_closed (@Transitive nat). *)
+(*   Proof. inf_closed. Qed. *)
+(* End test. *)
+
+
+(** tactic to to proofs by induction on the chain, i.e., prove goal of the shape
+
+    forall R: Chain' b, P `R
+
+    where P is a phi1 predicate, by moving to the goal
+
+    forall R: Chain' b, P `R -> P (b `R)
+ *)
+Ltac chain_induction := elpi coinduction chain_induction.
+
 (** ** starting a proof by (enhanced) coinduction *)
 (** when the goal is of the shape
 
@@ -99,9 +127,7 @@ Elpi Accumulate File coinduction.
     Also note that [H] maybe an introduction pattern.
  *)
 
-Ltac coinduction := 
-  elpi coinduction abstract_gfp;
-  elpi coinduction chain_induction.
+Ltac coinduction := elpi coinduction abstract_gfp; chain_induction.
 Tactic Notation "coinduction" ident(R) simple_intropattern(H) :=
   coinduction; intros R H.
 
@@ -115,7 +141,8 @@ Tactic Notation "coinduction" ident(R) simple_intropattern(H) :=
 
 (** ** accumulating knowledge in a proof by enhanced coinduction *)
 
-(** when the goal is of the shape, typically obtained after starting a proof by coinduction and    performing one step of the coinductive game:
+(** when the goal is of the following shape,
+    typically obtained after starting a proof by coinduction and performing one step of the coinductive game:
 
     R: Chain b
     H: forall x y, `R u v
@@ -180,16 +207,6 @@ Tactic Notation "accumulate" :=
 (*     revert R H H' H'' H'''. *)
 (*     accumulate_inplace. *)
 (*   Abort. *)
-(* End test. *)
-
-(** tactic to discharge goals of the shape [inf_closed P] when P is a phi1 predicate *)
-Ltac inf_closed := elpi coinduction inf_closed.
-
-(* Section test. *)
-(*   Goal inf_closed (@Symmetric nat). *)
-(*   Proof. inf_closed. Qed. *)
-(*   Goal inf_closed (@Transitive nat). *)
-(*   Proof. inf_closed. Qed. *)
 (* End test. *)
 
 
