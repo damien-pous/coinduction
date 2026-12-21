@@ -7,6 +7,7 @@
 
 *)
 
+From PartialOrders Require Export lattice.
 Require Export lattice.
 Require tower.          (* for the alternative definition of the companion *)
 From Stdlib Require Classical.      (* only for distributivity of the companion *)
@@ -15,7 +16,7 @@ Set Implicit Arguments.
 (** * Knaster-Tarski and compatibility  *)
 
 Section s1.
- Context {X} {L: CompleteLattice X}.
+ Context {X: CompleteLattice.type}.
  
  Variable b: mon X.
 
@@ -23,37 +24,41 @@ Section s1.
  Abbreviation compat f := (f ° b <= b ° f) (only parsing).
  
  (** compositionality properties of compatibility *)
- Lemma compat_id: compat id.
- Proof. reflexivity. Qed.
+ Lemma compat_id: compat types_id.
+ Proof. done. Qed.
  
  Lemma compat_comp f g: compat f -> compat g -> compat (f ° g).
  Proof.
    intros Hf Hg.
-   rewrite <-compA, Hg.
-   rewrite compA, Hf.
-   now rewrite compA. 
+   rewrite -compA Hg.
+   rewrite compA Hf.
+   by rewrite compA. 
  Qed.
 
  Lemma compat_b: compat b.
- Proof. reflexivity. Qed.
+ Proof. done. Qed.
 
  Lemma compat_const y: y <= b y -> compat (const y).
- Proof. now intros ??. Qed. 
+ Proof. by move=>??. Qed. 
  
  Lemma compat_sup (P: mon X -> Prop):
    (forall f, P f -> compat f) -> compat (sup P).
  Proof.
-   intros H x. simpl. apply sup_spec. intros f Pf. 
-   rewrite (H _ Pf x). apply b. eapply eleq_xsup; eauto.
+   intros H x.
+   change (isup P (fun f => f (b x)) <= b (isup P (fun f => f x))).
+   rewrite isup_spec=>f Pf/=. 
+   rewrite ->(H _ Pf x). apply b. 
+   etransitivity. 2: apply: leq_isup.
+   by rewrite/=/types_id. done.
  Qed.
 
  (** ** companion *)
 
  (** the companion is the largest compatible function *)
- Definition t := sup (fun f => compat f).
+ Definition t: mon X := sup (fun f => compat f).
 
  Lemma compat_t: compat t.
- Proof. now apply compat_sup. Qed.
+ Proof. exact/compat_sup. Qed.
 
  (** ** Knaster Tarski *)
 
@@ -65,8 +70,11 @@ Section s1.
  Proposition gfp_pfp: gfp <= b gfp.
  Proof.
    transitivity (t (b bot)).
-   now apply t. 
-   apply compat_t.
+   apply t. exact: geq_bot.
+   (* TOFIX: hangs... *)
+   exact:(compat_t bot).
+ Qed.
+   
  Qed.
  (** and actually the greatest one *)
  Proposition leq_gfp y: y <= b y -> y <= gfp.

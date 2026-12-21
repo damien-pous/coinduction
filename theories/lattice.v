@@ -8,11 +8,20 @@ Set Implicit Arguments.
 
 Abbreviation mon X := (X -mon-> X).
 
-Lemma mcap_o {X: meetSemiLattice.type} (f g h: mon X): (cap f g) ° h ≡ cap (f ° h) (g ° h).
+Lemma mcap_o {X: meetSemiLattice.type} (f g h: mon X): (cap f g) ∘ h ≡ cap (f ∘ h) (g ∘ h).
+Proof. done. Qed.
+
+Lemma mcap_o' {X: meetSemiLattice.type} (f g h: mon X): (cap f g) ° h ≡ cap (f ° h) (g ° h).
 Proof. 
   by change (forall x, cap (f (h x)) (g (h x)) ≡ cap (f (h x)) (g (h x))).
   (* TOFIX: [by cbn] gives a super long QED *)
 Qed.
+
+Lemma compA {X: PO.type} (f g h: mon X): f ∘ (g ∘ h) = (f ∘ g) ∘ h.
+Proof. done. Qed.
+
+Lemma compA' {X: PO.type} (f g h: mon X): f ° (g ° h) = (f ° g) ° h.
+Proof. done. Qed.
 
 (** * monotone involutions *)
 
@@ -30,7 +39,7 @@ Section involutions.
  Lemma switch x y: i x <= y <-> x <= i y.
  Proof. split; (intro H; apply i in H; now rw invol' in H). Qed.
 
- Lemma Switch (f g: mon X): i ∘ f <= g <-> f <= i ∘ g.
+ Lemma Switch (f g: mon X): i ∘ f <= g <-> f <=[X->X] i ∘ g.
  Proof. split; (intros H x; exact/switch/H). Qed.
  
  Lemma invol_fixed x: i x <= x <-> i x ≡ x.

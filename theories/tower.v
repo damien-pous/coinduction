@@ -9,9 +9,8 @@ Set Implicit Arguments.
 (** notation protected in a module so that the library stays compatible with [Program],
     where "`" is declared at level 10
  *)
-Definition Celem {X: PO.type} {b: mon X} (x: Chain' b): X := sval x.
 Module Import CoindNotations.
-Notation "` R" := (Celem R) (at level 2, R at level 1, format "` R").
+Notation "` R" := (Chain'_elem R) (at level 2, R at level 1, format "` R").
 Abbreviation Chain := Chain'.   
 End CoindNotations.
 
@@ -24,7 +23,7 @@ Section s.
  Implicit Type x: Chain.
  
  Corollary gfp_prop (P: X -> Prop): (forall x, P `x) -> P gfp.
- Proof. move=>H. exact: (H (exist _ _ (gfp_in_chain b))). Qed.
+ Proof. exact. Qed.
  
  (** tower induction principle (just a rephrasing of induction on the Chain predicate)
      we do not use [tower'] from PartialOrders because we do not need to restrict to the chain *)
@@ -35,7 +34,7 @@ Section s.
  Proof.
    intros Hinf Hb [x Cx]; cbn.
    induction Cx as [x Cx IH|Q QC QP x Qx].
-   - exact/(Hb (exist _ _ Cx)).
+   - exact: (Hb (chn' Cx)).
    - apply: Hinf. exact/QP. exact/Qx.
  Qed.
 
@@ -65,22 +64,23 @@ Section s.
    (forall x, Q `x -> P `x -> P (b `x)) ->
    (forall x, Q `x -> P `x).
  Proof.
-   intros Qleq Pinf Pb. apply (tower (P:=fun x: X => Q x -> P x)). 
-   - now apply inf_closed_impl.
-   - intros x I H. cut (Q `x); auto. now rewrite <-b_chain. 
+   move=>Qleq Pinf Pb. apply: (tower (P:=fun x: X => Q x -> P x)). 
+   - exact: inf_closed_impl.
+   - move=>x I H. cut (Q `x); auto. by rewrite -b_chain. 
  Qed.
 
- Definition compat f := f ° b <= b ° f.
+ Definition compat (f: mon X) := f ∘ b <= b ∘ f.
  Lemma compat_chain x: forall f, compat f -> f `x <= `x.
  Proof.
-   intros f Hf. revert x. apply (tower (inf_closed_leq _)). 
-   intros x fx. setoid_rewrite (Hf `x). now apply b. 
+   move=>f Hf. move:x.
+   apply: (tower (inf_closed_leq _))=>x fx. 
+   setoid_rewrite (Hf `x). by apply b. 
  Qed.
 
  (** an instance of [gfp_chain] which is useful in some concrete use cases *)
  Lemma gfp_bchain x: gfp <= b `x.
    (* Proof. apply: gfp_chain. Qed. *)
- Proof. by rewrite -gfp_chain gfp_fp. Qed.
+ Proof. exact/gfp_chain. Qed.
 
 End s.
 
@@ -125,7 +125,7 @@ Section symmetry.
  Lemma invol_compat: i ° b <= b ° i.
  Proof.
    (* TODO: proof was much nicer before (pointfree) *)
-   rewrite symmetrical mcap_o cap_spec. split.
+   rewrite symmetrical mcap_o' cap_spec. split.
    rewrite cap_r. apply: eqv_leq=>x. exact/invol.
    rewrite cap_l=>x. apply i, s. apply: eqv_geq. exact/invol. 
  Qed.
