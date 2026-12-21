@@ -73,3 +73,12 @@ Proof. exact/invol_sup. Qed.
 Lemma converse_cup S (R R': relation S):
   converse (cup R R') ≡ cup (converse R) (converse R').
 Proof. exact/invol_cup. Qed.
+
+(** squaring function *)
+Program Definition square {A}: mon (A -> A -> Prop) := 
+  mk_mon (fun R x y => exists2 z, R x z & R z y) _.
+Next Obligation. cbv. firstorder. Qed. 
+
+Lemma converse_square S (R: relation S):
+  converse (square R) ≡ square (converse R).
+Proof. cbv. firstorder. Qed.
