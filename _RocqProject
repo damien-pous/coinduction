@@ -10,3 +10,4 @@ theories/tactics.v
 theories/rel.v
 theories/tests.v
 theories/all.v
+theories/companion.v

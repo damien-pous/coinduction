@@ -8,21 +8,6 @@ Set Implicit Arguments.
 
 Abbreviation mon X := (X -mon-> X).
 
-Lemma mcap_o {X: meetSemiLattice.type} (f g h: mon X): (cap f g) ∘ h ≡ cap (f ∘ h) (g ∘ h).
-Proof. done. Qed.
-
-Lemma mcap_o' {X: meetSemiLattice.type} (f g h: mon X): (cap f g) ° h ≡ cap (f ° h) (g ° h).
-Proof. 
-  by change (forall x, cap (f (h x)) (g (h x)) ≡ cap (f (h x)) (g (h x))).
-  (* TOFIX: [by cbn] gives a super long QED *)
-Qed.
-
-Lemma compA {X: PO.type} (f g h: mon X): f ∘ (g ∘ h) = (f ∘ g) ∘ h.
-Proof. done. Qed.
-
-Lemma compA' {X: PO.type} (f g h: mon X): f ° (g ° h) = (f ° g) ° h.
-Proof. done. Qed.
-
 (** * monotone involutions *)
 
 Section involutions.
@@ -61,7 +46,7 @@ Proof. apply: from_below=>z. by rw -switch 2!cap_spec -2!switch. Qed.
 
 (** converse function (an involution) *)
 Program Definition converse {A}: mon (A -> A -> Prop) :=
-  mk_mon (fun R x y => R y x) _.
+  mfun R => fun x y => R y x.
 Next Obligation. cbv. firstorder. Qed. 
 
 #[export] Instance Involution_converse {A}: Involution (@converse A).
@@ -75,8 +60,8 @@ Lemma converse_cup S (R R': relation S):
 Proof. exact/invol_cup. Qed.
 
 (** squaring function *)
-Program Definition square {A}: mon (A -> A -> Prop) := 
-  mk_mon (fun R x y => exists2 z, R x z & R z y) _.
+Program Definition square {A}: mon (A -> A -> Prop) :=
+  mfun R => fun x y => exists2 z, R x z & R z y.
 Next Obligation. cbv. firstorder. Qed. 
 
 Lemma converse_square S (R: relation S):

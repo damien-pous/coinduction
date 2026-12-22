@@ -118,16 +118,16 @@ Section symmetry.
  (** when the function [b] is derived from a function [s] and an involution, we get symmetry arguments *)
  Context {X: CompleteLattice.type} {i b s: mon X} {I: Involution i}.
   
- Class Symmetrical := symmetrical: b ≡ cap s (i ° s ° i).
+ Class Symmetrical := symmetrical: b ≡ cap s (i ∘ s ∘ i).
  Context {H: Symmetrical}.
 
  (** [i] is compatible  *)
- Lemma invol_compat: i ° b <= b ° i.
+ Lemma invol_compat: compat b i.
  Proof.
-   (* TODO: proof was much nicer before (pointfree) *)
-   rewrite symmetrical mcap_o' cap_spec. split.
-   rewrite cap_r. apply: eqv_leq=>x. exact/invol.
-   rewrite cap_l=>x. apply i, s. apply: eqv_geq. exact/invol. 
+   rewrite /compat symmetrical.
+   rewrite o_mcap 2!compA invol.
+   rewrite mcap_o -2!compA invol.
+   by rewrite capC. 
  Qed.
 
  (** thus fixes all elements in the chain *)
@@ -139,17 +139,14 @@ Section symmetry.
  Proof.
    rewrite (symmetrical `x).
    change (cap (s `x) (i (s (i `x))) ≡ cap (s `x) (i (s `x))).
-   apply:cap_eqv=>//.
-   now rewrite invol_chain.
+   apply:cap_eqv=>//. by rewrite invol_chain.
  Qed.
  
  (** reasoning by symmetry on plain post-fixpoints *)
  Proposition symmetric_pfp x: i x <= x -> x <= s x -> x <= b x.
  Proof.
-   intros ix sx. rewrite (symmetrical x).
-   change (x <= cap (s x) (i (s (i x)))).
-   apply: leq_cap=>//.
-   apply switch. rewrite {1}ix. apply switch in ix. now rewrite <-ix.
+   intros ix sx. rewrite (symmetrical _) mcap. apply: leq_cap=>//=. 
+   apply/switch. rewrite {1}ix. apply switch in ix. by rewrite -ix. 
  Qed.
 
 End symmetry.
@@ -157,5 +154,5 @@ Arguments Symmetrical {_}.
 
 (** obvious instance of [Sym_from] (default) *)
 #[export] Instance symmetrical_from_def {X: CompleteLattice.type} {i s: mon X}:
-  Symmetrical i (cap s (i ° s ° i)) s.
+  Symmetrical i (cap s (i ∘ s ∘ i)) s.
 Proof. done. Qed.
