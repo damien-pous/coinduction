@@ -67,7 +67,7 @@ Proof. apply: from_below=>z. by rw -switch 2!cap_spec -2!switch. Qed.
 
 
 (** converse function (an involution) *)
-Program Definition converse {A}: mon (A -> A -> Prop) :=
+Program Definition converse {A}: mon (relation A) :=
   mfun R => fun x y => R y x.
 Next Obligation. cbv. firstorder. Qed. 
 
@@ -122,7 +122,7 @@ Arguments symmetrise {_}.
 
 
 (** ** squaring function *)
-Program Definition square {A}: mon (A -> A -> Prop) :=
+Program Definition square {A}: mon (relation A) :=
   mfun R => fun x y => exists2 z, R x z & R z y.
 Next Obligation. cbv. firstorder. Qed. 
 

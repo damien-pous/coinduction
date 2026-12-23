@@ -92,7 +92,7 @@ Section s.
 
   Section sym.
     
-   Context {s} {I: Symmetrical converse b s}.
+   Context {s: mon (relation A)} {I: Symmetrical converse b s}.
 
    Section s.
     Variable R: Chain b.
