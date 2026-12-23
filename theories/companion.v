@@ -12,6 +12,7 @@ Require Export lattice.
 Require tower.          (* for the alternative definition of the companion *)
 From Stdlib Require Classical.      (* only for distributivity of the companion *)
 Set Implicit Arguments.
+Unset Strict Implicit.
 
 (** * Knaster-Tarski and compatibility  *)
 
@@ -187,16 +188,16 @@ Section s3.
  
  (** a function whose post-fixpoints are the compatible functions (Definition 6.1) *)
  Program Definition B: mon (mon X) :=
-   locked (mfun g => sup (fun f => f ∘ b <= b ∘ g)).
- Next Obligation. move=>g g' Hg. apply: sup_leq=>//f Hf. by rewrite Hf Hg. Qed.
+   mfun g => locked (sup (fun f => f ∘ b <= b ∘ g)).
+ Next Obligation. move=>g g' Hg. rewrite <-2lock. apply: sup_leq=>//f Hf. by rewrite Hf Hg. Qed.
 
  (** Lemma 6.2 *)
  Lemma B_spec f g: f <= B g <-> f ∘ b <= b ∘ g.
  Proof.
-   unlock B. 
-   split=>H. rewrite H=>x/=. rewrite isup_spec=>h Hh.
-   apply: Hh. exact/leq_sup. 
- Qed.                           (* TOFIX: super long Qed *)
+   rewrite /=-lock. split=>H.
+   by rewrite H msup_o isup_spec.
+   exact/leq_sup. 
+ Qed.
  Lemma Bfb f: B f ∘ b <= b ∘ f.
  Proof. exact/B_spec. Qed.
 
@@ -237,9 +238,9 @@ Section s3.
  
  (** thus [T f] is always an idempotent function  *)
  Proposition TT_T f: T f ∘ T f <= T f.
- Proof. exact: (ft_t _ (leq_t _ _ compat_csquare)). Qed.
+ Proof. exact: (ft_t (leq_t compat_csquare)). Qed.
  Proposition id_T f: @types_id X <= T f.
- Proof. exact: (ft_t _ (leq_t _ _ compat_constid)). Qed.
+ Proof. exact: (ft_t (leq_t compat_constid)). Qed.
  Corollary T_idem f: T f ∘ T f ≡ T f.
  Proof. apply: antisym. apply: TT_T. by rewrite -{2}id_T. Qed.
 
@@ -406,7 +407,7 @@ Section symmetry.
    rewrite compA Hfg. 
    have iT: i <= T g. rewrite {1}invol_t; exact/t_T.
    rewrite {1}iT. rewrite -compA TT_T.
-   intro. apply s. apply/switch. exact:(fT_T_ _ _ iT). 
+   intro. apply s. apply/switch. exact:(fT_T_ iT). 
  Qed.
 
 End symmetry.
@@ -436,7 +437,7 @@ Section proof_system.
  Proof. by rewrite -(id_t _ _). Qed.
  
  Lemma rule_upto f y x: f <= t -> y <= f (t x) -> y <= t x.
- Proof. intros Hf Hy. by rewrite -(ft_t _ Hf _). Qed.
+ Proof. intros Hf Hy. by rewrite -(ft_t Hf _). Qed.
  
  Lemma rule_coind y x: y <= bt (cup x y) -> y <= t x.
  Proof. exact/accumulate. Qed.
@@ -451,13 +452,13 @@ Section s.
  Context {X: CompleteLattice.type}.
 
  Variable b: mon X. 
- Abbreviation b' := (cap b types_id).
- Abbreviation t' := (t b').
- Abbreviation B' := (B b').
- Abbreviation T' := (T b').
- Abbreviation B := (B b).
- Abbreviation T := (T b).
- Abbreviation t := (t b).
+ Let b' := (cap b types_id).
+ Let t' := (t b').
+ Let B' := (B b').
+ Let T' := (T b').
+ Let B := (B b).
+ Let T := (T b).
+ Let t := (t b).
  
  Lemma b_b't: b <=_(X->X) b' ∘ t.
  Proof. 
@@ -469,51 +470,49 @@ Section s.
  Proposition t_t': t ≡ t'.
  Proof.
    apply: antisym'. 
-    apply leq_t. rewrite {1}cap_l. 
-    rewrite compat_t. rewrite {1}b_b't. rewrite <-compA. by rewrite tt_t.
+    apply leq_t. rewrite {1}/b' cap_l. 
+    rewrite compat_t -/t. rewrite {1}b_b't. rewrite <-compA. by rewrite tt_t.
    intro E. apply: leq_t. rewrite {1}b_b't. 
-   rewrite compA compat_t.
-   rewrite E. rewrite -compA tt_t. 
-   by rewrite {1}cap_l. 
+   rewrite compA compat_t -/t'.
+   rewrite E. rewrite -compA tt_t -/t'. 
+   by rewrite {1}/b' cap_l. 
  Qed.
  
  Proposition bt_b't: b ∘ t ≡ b' ∘ t.
  Proof.
    apply: antisym.
-    rewrite {1}b_b't. rewrite <-compA. by rewrite tt_t.
-    by rewrite cap_l.
+    rewrite b_b't. rewrite <-compA. by rewrite tt_t.
+    by rewrite /b' cap_l.
  Qed.
 
  Lemma B'S_BS: forall S, S=T \/ S=T' -> B' ∘ S ≡ B ∘ S.
  Proof.
    intros S HS g.
-   assert (tS: t ∘ S g <= S g). destruct HS as [->| ->].
+   have tS: t ∘ S g <= S g. case:HS=>->.
     exact/fT_T.
     rewrite t_t'. exact/fT_T. 
-   assert (St: S g ∘ t <= S g). destruct HS as [->| ->].
+   have St: S g ∘ t <= S g. case:HS=>->.
     apply Tf_T, t_T. 
     rewrite t_t'. apply Tf_T, t_T. 
-   apply from_below. intro f.
-   change (f <= B' (S g) <-> f <= B (S g)). rewrite 2!B_spec.
+   apply:from_below=>f.
+   change (f <= B' (S g) <-> f <= B (S g)). rewrite /B'/B. setoid_rewrite B_spec. (* TOFIX: rewrite hangs *)
    split; intro H.
-   rewrite {1}b_b't. rewrite compA H. rewrite <-compA, St.
-   by rewrite cap_l. 
-   rewrite {1}cap_l. rewrite H. rewrite {1}b_b't.
-   by rewrite -{2}tS. 
+   rewrite {1}b_b't. rewrite compA H -compA St. by rewrite /b' cap_l. 
+   by rewrite {1}/b' cap_l H {1}b_b't -{2}tS. 
  Qed.
                                           
  (** Proposition 9.2  *)
  Proposition T'_T: T' ≡ T.
  Proof.
-   apply antisym; apply leq_t.
+   apply antisym; apply leq_t; rewrite -/B.
    transitivity (T' ∘ B ∘ T'). by rewrite -{3}id_t.
    rewrite -compA. rewrite -B'S_BS. by right. 
+   rewrite compA. rewrite compat_t -/B'. change (companion.t B') with T'.
+   rewrite <-compA. by rewrite tt_t. 
+   rewrite -/B'. transitivity (T ∘ B' ∘ T). by rewrite -{3}id_t.
+   rewrite -compA. rewrite B'S_BS. by left. 
    rewrite compA. rewrite compat_t. 
-   by rewrite -compA tt_t. 
-   transitivity (T ∘ B' ∘ T). by rewrite -{3}id_t.
-   rewrite -compA. rewrite B'S_BS. by left.
-   rewrite compA. rewrite compat_t. 
-   by rewrite -compA tt_t. 
+   rewrite <-compA. by rewrite tt_t. 
  Qed.
 
  Proposition B'T'_BT: B' ∘ T' ≡ B ∘ T.
@@ -667,11 +666,11 @@ Section s.
    - pose proof (Cflat Hy) as E.
      set (T t := C t /\ y <= b t) in E. 
      assert (IH': forall y, T y -> x <= y \/ y <= x). intros t Tt. apply IH, Tt. 
-     destruct (choose _ _ _ IH') as [[s [Ss sx]]|F].
+     destruct (choose IH') as [[s [Ss sx]]|F].
      right. rewrite E -sx. exact: geq_iinf. 
      left. rewrite E. apply: leq_iinf=> s Ts. by apply b, F.
    - assert (IH': forall a, T a -> y <= a \/ a <= y). intros a' A. specialize (IH _ A _ Hy). tauto. 
-     destruct (choose _ _ _ IH') as [[s [Ss sx]]|F].
+     destruct (choose IH') as [[s [Ss sx]]|F].
      left. rewrite -sx. by apply H.
      right. apply/H=>t Tt. by apply F. 
  Qed.
