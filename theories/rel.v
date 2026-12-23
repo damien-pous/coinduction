@@ -131,7 +131,7 @@ Section s.
    Proposition Reflexive_symchain:
      (forall R: Chain b, Reflexive `R -> Reflexive (s `R)) ->
      forall R: Chain b, Reflexive `R.
-   Proof. intro. apply Reflexive_chain. intros. apply Sym_Reflexive_chain; auto. Qed.  
+   Proof. intro. apply:Reflexive_chain=>R HR. exact/Sym_Reflexive_chain. Qed.  
     
    Proposition Symmetric_symchain:
      (** this one is granted *)
@@ -141,12 +141,22 @@ Section s.
    Proposition Transitive_symchain:
      (forall R: Chain b, Transitive `R -> Transitive (s `R)) ->
      forall R: Chain b, Transitive `R.
-   Proof. intro. apply Transitive_chain. intros. apply Sym_Transitive_chain; auto. Qed.
+   Proof. intro. apply:Transitive_chain=>R HR. exact/Sym_Transitive_chain. Qed.
+
+   Proposition Equivalence_symchain:
+     (forall R: Chain b, PreOrder `R -> PreOrder (s `R)) ->
+     forall R: Chain b, Equivalence `R.
+   Proof.
+     intro. apply Equivalence_chain=>R HR; split.
+     exact/Sym_Reflexive_chain.
+     exact/Symmetric_symchain. 
+     exact/Sym_Transitive_chain.
+   Qed.
 
    Proposition Proper_symchain n f:
      (forall R: Chain b, Proper (respectful_iter n `R `R) f -> Proper (respectful_iter n (b `R) (s `R)) f) ->
      forall R: Chain b, Proper (respectful_iter n `R `R) f.
-   Proof. intro. apply Proper_chain. intros. apply Sym_Proper_chain; auto. Qed.
+   Proof. intro. apply Proper_chain=>R HR. exact/Sym_Proper_chain. Qed.
   End sym.
 
 End s.
