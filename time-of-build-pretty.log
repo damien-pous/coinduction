@@ -1,0 +1,12 @@
+    Time |  Peak Mem | File Name            
+--------------------------------------------
+0m04.36s | 362316 ko | Total Time / Peak Mem
+--------------------------------------------
+0m01.75s | 362316 ko | companion.vo         
+0m00.85s | 342044 ko | tests.vo             
+0m00.61s | 324572 ko | lattice.vo           
+0m00.36s | 312928 ko | reification.vo       
+0m00.30s | 314612 ko | tower.vo             
+0m00.22s | 312700 ko | rel.vo               
+0m00.14s | 216448 ko | tactics.vo           
+0m00.13s | 183776 ko | all.vo               
