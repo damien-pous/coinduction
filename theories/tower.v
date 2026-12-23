@@ -46,16 +46,20 @@ Section s.
  Lemma gfp_chain x: gfp <= `x.
  Proof. exact: gfp_leq_chain. Qed.
 
+ (** an instance of [gfp_chain] which is useful in some concrete use cases *)
+ Lemma gfp_bchain x: gfp <= b `x.
+ Proof. exact/gfp_chain. Qed.
+
  Lemma pfp_gfp: b gfp <= gfp.
  Proof. by rewrite gfp_fixpoint. Qed.
  
  (** [gfp] is indeed a fixpoint  *)
- Theorem gfp_fp: b gfp ≡ gfp.
- Proof. exact: gfp_fixpoint. Qed.
+ #[deprecated(note="use gfp_fixpoint from PartialOrders")]
+ Definition gfp_fp := @gfp_fixpoint.
 
  (** and indeed the largest (post)-fixpoint *)
- Theorem leq_gfp x: `x <= b `x -> `x <= gfp.
- Proof. exact: gfp_ind. Qed.
+ #[deprecated(note="use gfp_ind from PartialOrders")]
+ Definition leq_gfp := @gfp_ind.
  
  (** relativised tower induction *)
  Proposition ptower (Q P: X -> Prop):
@@ -68,19 +72,6 @@ Section s.
    - exact: inf_closed_impl.
    - move=>x I H. cut (Q `x); auto. by rewrite -b_chain. 
  Qed.
-
- Definition compat (f: mon X) := f ∘ b <= b ∘ f.
- Lemma compat_chain x: forall f, compat f -> f `x <= `x.
- Proof.
-   move=>f Hf. move:x.
-   apply: (tower (inf_closed_leq _))=>x fx. 
-   setoid_rewrite (Hf `x). by apply b. 
- Qed.
-
- (** an instance of [gfp_chain] which is useful in some concrete use cases *)
- Lemma gfp_bchain x: gfp <= b `x.
-   (* Proof. apply: gfp_chain. Qed. *)
- Proof. exact/gfp_chain. Qed.
 
 End s.
 
@@ -116,19 +107,7 @@ Qed.
 Section symmetry.
   
  (** when the function [b] is derived from a function [s] and an involution, we get symmetry arguments *)
- Context {X: CompleteLattice.type} {i b s: mon X} {I: Involution i}.
-  
- Class Symmetrical := symmetrical: b ≡ cap s (i ∘ s ∘ i).
- Context {H: Symmetrical}.
-
- (** [i] is compatible  *)
- Lemma invol_compat: compat b i.
- Proof.
-   rewrite /compat symmetrical.
-   rewrite o_mcap 2!compA invol.
-   rewrite mcap_o -2!compA invol.
-   by rewrite capC. 
- Qed.
+ Context {X: CompleteLattice.type} {i b s: mon X} {I: Involution i} {H: Symmetrical i b s}.
 
  (** thus fixes all elements in the chain *)
  Lemma invol_chain (x: Chain b): i `x ≡ `x.
@@ -137,22 +116,8 @@ Section symmetry.
  (** whence a simpler definition of [b] on the chain *)
  Lemma symmetrical_chain {x: Chain b}: b `x ≡ cap (s `x) (i (s `x)).
  Proof.
-   rewrite (symmetrical `x).
-   change (cap (s `x) (i (s (i `x))) ≡ cap (s `x) (i (s `x))).
-   apply:cap_eqv=>//. by rewrite invol_chain.
- Qed.
- 
- (** reasoning by symmetry on plain post-fixpoints *)
- Proposition symmetric_pfp x: i x <= x -> x <= s x -> x <= b x.
- Proof.
-   intros ix sx. rewrite (symmetrical _) mcap. apply: leq_cap=>//=. 
-   apply/switch. rewrite {1}ix. apply switch in ix. by rewrite -ix. 
+   rewrite (symmetrical _) mcap.
+   apply:cap_eqv=>//=. by rewrite invol_chain.
  Qed.
 
 End symmetry.
-Arguments Symmetrical {_}.
-
-(** obvious instance of [Sym_from] (default) *)
-#[export] Instance symmetrical_from_def {X: CompleteLattice.type} {i s: mon X}:
-  Symmetrical i (cap s (i ∘ s ∘ i)) s.
-Proof. done. Qed.

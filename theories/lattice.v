@@ -8,6 +8,25 @@ Set Implicit Arguments.
 
 Abbreviation mon X := (X -mon-> X).
 
+(** * compatibility *)
+
+Abbreviation compat b f := (f ∘ b <= b ∘ f).
+
+Section compatibility.
+    
+ Context {X: PO.type} (b f: mon X).
+
+ Lemma compat_chain (Hf: compat b f): forall x: Chain' b, f x <= x.
+ Proof.
+   suff L: forall x, C' b x -> f x <= x.
+   move=>x. apply: L. exact/Celem'.
+   move=>?; elim=>[x??|Q _]. rewrite ->(Hf x). by apply b.
+   exact: inf_closed_leq. 
+ Qed.
+
+End compatibility.
+
+
 (** * monotone involutions *)
 
 Section involutions.
@@ -31,6 +50,9 @@ Section involutions.
  Proof.
    split=>H. apply/antisym'=>//. apply switch. exact/eqv_leq. 
  Qed.
+
+ Lemma compat_if_fi (f: mon X): compat i f -> compat f i.
+ Proof. move=>H. apply/Switch. by rewrite compA -H -compA invol. Qed.
 
 End involutions.
 Arguments Involution {_} _.
@@ -59,7 +81,47 @@ Lemma converse_cup S (R R': relation S):
   converse (cup R R') ≡ cup (converse R) (converse R').
 Proof. exact/invol_cup. Qed.
 
-(** squaring function *)
+
+(** ** Symmetry arguments *)
+
+Section symmetry.
+  
+ (** when the function [b] is derived from a function [s] and an involution, we get symmetry arguments *)
+ Context {X: meetSemiLattice.type} {i b s: mon X} {I: Involution i}.
+  
+ Class Symmetrical := symmetrical: b ≡ cap s (i ∘ s ∘ i).
+ Context {H: Symmetrical}.
+
+ (** [i] is compatible  *)
+ Lemma invol_compat: compat b i.
+ Proof.
+   rewrite symmetrical.
+   rewrite o_mcap 2!compA invol.
+   rewrite mcap_o -2!compA invol.
+   by rewrite capC. 
+ Qed.
+ 
+ (** reasoning by symmetry on plain post-fixpoints *)
+ Proposition symmetric_pfp x: i x <= x -> x <= s x -> x <= b x.
+ Proof.
+   intros ix sx. rewrite (symmetrical _) mcap. apply: leq_cap=>//=. 
+   apply/switch. rewrite {1}ix. apply switch in ix. by rewrite -ix. 
+ Qed.
+
+End symmetry.
+Arguments Symmetrical {_}.
+
+(** obvious instance of [Symmetrical] (default) *)
+Section symmetry.  
+ Context {X: meetSemiLattice.type} {i s: mon X}.
+ Definition symmetrise: mon X := cap s (i ∘ s ∘ i).
+ #[export] Instance symmetrical_from_def: Symmetrical i symmetrise s.
+ Proof. done. Qed.
+End symmetry.
+Arguments symmetrise {_}.
+
+
+(** ** squaring function *)
 Program Definition square {A}: mon (A -> A -> Prop) :=
   mfun R => fun x y => exists2 z, R x z & R z y.
 Next Obligation. cbv. firstorder. Qed. 
@@ -67,3 +129,5 @@ Next Obligation. cbv. firstorder. Qed.
 Lemma converse_square S (R: relation S):
   converse (square R) ≡ square (converse R).
 Proof. cbv. firstorder. Qed.
+
+

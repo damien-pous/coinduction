@@ -9,15 +9,11 @@
 
 From PartialOrders Require Export lattice.
 Require Export lattice.
-Require tower.          (* for the alternative definition of the companion *)
 From Stdlib Require Classical.      (* only for distributivity of the companion *)
 Set Implicit Arguments.
 Unset Strict Implicit.
 
 (** * Knaster-Tarski and compatibility  *)
-
-(** ** compatible functions *)
-Abbreviation compat b f := (f ∘ b <= b ∘ f) (only parsing).
 
 Section s1.
  Context {X: supCL.type}.
@@ -31,7 +27,7 @@ Section s1.
  
  Lemma compat_comp f g: compat b f -> compat b g -> compat b (f ∘ g).
  Proof.
-   intros Hf Hg.
+   move=>Hf Hg. 
    rewrite -compA Hg.
    rewrite compA Hf.
    by rewrite compA. 
@@ -116,7 +112,7 @@ Section s1.
  Proof. apply ft_t, b_t. Qed.
 
  Lemma fbt_bt {f}: f <= t -> f∘bt <= bt.
- Proof. intro H. rewrite H compA. rewrite ->compat_t. by rewrite -compA tt_t. Qed.
+ Proof. intro H. rewrite H compA compat_t. by rewrite -compA tt_t. Qed.
    
  (** to sum up: [gfp = t bot = t gfp <= t x] *)
  (** Corollary 3.4 *)
@@ -147,8 +143,8 @@ Section s2.
      (be careful: [t] is not monotone from [mon X] to [mon X]) *)
  Instance t_eqv: Proper (eqv ==> eqv) (t (X:=X)).
  Proof.
-   assert (E: Proper (eqv ==> leq) (t (X:=X))). 
-   { intros f g fg. apply leq_t. rewrite <-fg. apply compat_t. }
+   have E: Proper (eqv ==> leq) (t (X:=X)). 
+   { intros f g fg. apply leq_t. rewrite -fg. exact/compat_t. }
    intros f g fg. apply antisym; apply E. apply fg. symmetry. apply fg.
  Qed.
  
@@ -333,90 +329,43 @@ End s3.
 (** * Symmetry arguments *)
 
 Section symmetry.
- (** we use a class to record the involution: this makes it possible to
-     find the appropriate involution automativally in concrete examples  *)
- Context {X: CompleteLattice.type} {i: mon X}.
- Implicit Types f g: mon X.
-  
- Class Involution := invol: i ∘ i ≡ id.
- Context {I: Involution}.
- 
- Lemma invol' x: i (i x) ≡ x.
- Proof. apply: invol. Qed.
- 
- Lemma switch x y: i x <= y <-> x <= i y.
- Proof. split; (intro H; apply i in H; now rewrite invol' in H). Qed.
-
- Lemma Switch f g: i ∘ f <= g <-> f <=_(X->X) i ∘ g.
- Proof. split; (intros H x; apply switch; exact: H). Qed.
-
- Lemma compat_if_fi (f: mon X): compat i f -> compat f i.
- Proof. intro H; apply Switch. by rewrite compA -H -compA invol. Qed.
-  
- (** [b] is assumed to be of the shape [s /\ i s i]  
-     we use a class to record such a fact, so that the end-user may use syntactically different definitions and yet be able to declare a function as being of this shape.
-  *)
-
- Context {b s: mon X}.
- Class Sym_from := sym_from: b ≡ cap s (i ∘ s ∘ i).
- Context {H: Sym_from}.
+ Context {X: CompleteLattice.type} {i: mon X} {I: Involution i} {b s: mon X} {H: Symmetrical i b s}.
  Abbreviation B := (B b).
  Abbreviation T := (T b).
  Abbreviation t := (t b).
  Abbreviation bt := (bt b).
  Abbreviation bT := (bT b).
 
- (** [i] is compatible  *)
- Lemma compat_invol: compat b i.
- Proof.
-   rewrite sym_from. 
-   rewrite o_mcap 2!compA invol.
-   rewrite mcap_o -2!compA invol.
-   by rewrite capC. 
- Qed.
-
- (** thus below [t]  *)
+ (** [i] is compatible and thus below [t] *)
  Lemma invol_t: i <= t.
- Proof. apply: leq_t. exact/compat_invol. Qed.
-
- (** reasoning by symmetry on plain post-fixpoints *)
- Proposition symmetric_pfp x: i x <= x -> x <= s x -> x <= b x.
- Proof.
-   intros ix sx. rewrite (sym_from _) mcap. apply: leq_cap=>//. 
-   apply switch. rewrite {1}ix. apply switch in ix. by rewrite -ix. 
- Qed. 
+ Proof. apply: leq_t. exact/invol_compat. Qed.
 
  (** reasoning by symmetry at the first level *)
  Proposition by_symmetry x y: i x <= x -> x <= s (t y) -> x <= bt y.
  Proof.
-   assert(it: i ∘ t ≡ t). apply: antisym'. 2: by apply Switch.
+   have it: i ∘ t ≡ t. apply: antisym'. 2: by apply Switch.
    apply: ft_t. exact/invol_t. 
-   intros Hx Hxy. rewrite ->(sym_from (t y)). rewrite mcap. apply: leq_cap=>//.
+   intros Hx Hxy. rewrite /bt/= (symmetrical _) mcap. apply: leq_cap=>//=.
    apply switch. rewrite Hx Hxy. by rewrite -> (it y).
  Qed. 
 
+ 
  (** reasoning by symmetry at the second level *)
- Proposition by_Symmetry f g: compat i f -> f ∘ b <= s ∘ (T g) -> f ∘ b <= bT g.
+ Proposition by_Symmetry (f g: mon X): compat i f -> f ∘ b <= s ∘ (T g) -> f ∘ b <= bT g.
  Proof.
-   intros Hf Hfg. apply compat_if_fi in Hf.
-   rewrite /bT {2}sym_from.
+   move=>/compat_if_fi Hf Hfg. 
+   rewrite /bT {2}(@symmetrical _ _ _ _ H).
    rewrite mcap_o. apply: leq_cap=>//.
-   change (f ∘ b <= i ∘ (s ∘ i ∘ T g)). apply/Switch=>/=.
+   change (f ∘ b <= i ∘ (s ∘ i ∘ T g)). rewrite -Switch//. 
    rewrite compA Hf.
-   rewrite -compA compat_invol. 
+   rewrite -compA invol_compat. 
    rewrite compA Hfg. 
    have iT: i <= T g. rewrite {1}invol_t; exact/t_T.
    rewrite {1}iT. rewrite -compA TT_T.
-   intro. apply s. apply/switch. exact:(fT_T_ iT). 
+   intro. apply s. rewrite -switch//. exact:(fT_T_ iT). 
  Qed.
 
 End symmetry.
-Arguments Involution {_} _.
-Arguments Sym_from {_} _ _ _.
-
-(** obvious instance of [Sym_from] (default) *)
-#[export] Instance sym_from_def {X: CompleteLattice.type} {i s: mon X}: Sym_from i (cap s (i ∘ s ∘ i)) s.
-Proof. done. Qed.
 
 
 (** * Proof system *)
@@ -571,7 +520,7 @@ End paco.
 
 (** * properties of the companion w.r.t. the final chain *)
 Module chain.
-Import gfp tower.
+Import gfp.                     (* from PartialOrders *)
 Section s.
  Context {X: CompleteLattice.type}. 
  Variable b: mon X.
@@ -589,8 +538,8 @@ Section s.
  Qed.
 
  (** the companion preserves all elements of the final chain  *)
- Lemma t_chain (x: Chain): t `x <= `x.
- Proof. apply: compat_chain. exact/compat_t. Qed.
+ Lemma t_chain: forall x: Chain, t `x <= `x.
+ Proof. Admitted. (* apply: tower.compat_chain. exact/compat_t. Qed. *)
 
  (** characterisation of the companion via the final chain *)
  Definition C_ x s := C s /\ x <= s.

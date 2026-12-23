@@ -52,7 +52,7 @@ Section s.
     accumulate as [H''' H''''].
   Abort.
 
-  Abbreviation b' := (cap s (converse ∘ s ∘ converse)).
+  Abbreviation b' := (symmetrise converse s).
   Goal forall n m, gfp b' n m.
   Proof.
     coinduction R H.
@@ -82,7 +82,7 @@ End s.
     with the user's bound names, and a plain relation type *)
 Section sym_names.
   Variable s : mon (nat -> nat -> Prop).
-  Abbreviation b' := (cap s (converse ∘ s ∘ converse)).
+  Abbreviation b' := (symmetrise converse s).
   Goal forall n m, gfp b' (n+m) (m+n).
   Proof.
     coinduction R H.
@@ -310,7 +310,7 @@ Section shadow.
     apply Hb.
   Qed.
 
-  Abbreviation b' := (cap s (converse ∘ s ∘ converse)).
+  Abbreviation b' := (symmetrise converse s).
   Goal forall n m, gfp b' n m.
   Proof.
     specialize (HP 0).
