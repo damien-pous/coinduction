@@ -2,7 +2,7 @@
 
 
 From PartialOrders Require Import lattice.
-Require Import lattice tower.
+From Coinduction Require Import lattice tower.
 Import CoindNotations.
 Set Implicit Arguments.
 
@@ -387,6 +387,6 @@ Section sym.
     rewrite eval_rel0. 
     rewrite symmetrical_chain.
     apply: leq_cap. by rewrite -eval_rel0. 
-    apply switch. rewrite eval_converse0 -eval_rel0. exact/C. 
+    apply switch. rewrite ->(eval_converse0 P). exact/eval_rel0/C. 
   Qed.
 End sym.

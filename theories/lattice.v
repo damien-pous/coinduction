@@ -67,20 +67,25 @@ Proof. apply: from_below=>z. by rw -switch 2!cap_spec -2!switch. Qed.
 
 
 (** converse function (an involution) *)
-Program Definition converse {A}: mon (relation A) :=
-  mfun R => fun x y => R y x.
-Next Obligation. cbv. firstorder. Qed. 
+Section s.
+Context {A: Type}.
+Definition converse (R: relation A): relation A := fun a b => R b a.
+Lemma converse_leq: Proper (leq ==> leq) converse.
+Proof. cbv; firstorder. Qed.
+HB.instance Definition _ := isMonotone.Build _ _ converse converse_leq.
+Definition mconverse: mon (relation A) := converse.
 
-#[export] Instance Involution_converse {A}: Involution (@converse A).
-Proof. now intros ? ?. Qed.
+#[export] Instance Involution_converse: Involution converse.
+Proof. done. Qed.
 
-Lemma converse_sup {A I} (f: I -> A -> A -> Prop) P: converse (isup P f) ≡ isup P (fun i => converse (f i)). 
+Lemma converse_sup {I} (f: I -> relation A) P: converse (isup P f) ≡ isup P (fun i => converse (f i)). 
 Proof. exact/invol_sup. Qed.
 
-Lemma converse_cup S (R R': relation S):
+Lemma converse_cup (R R': relation A):
   converse (cup R R') ≡ cup (converse R) (converse R').
 Proof. exact/invol_cup. Qed.
-
+End s.
+Arguments converse {_} _ _ _/.
 
 (** ** Symmetry arguments *)
 
@@ -129,5 +134,3 @@ Next Obligation. cbv. firstorder. Qed.
 Lemma converse_square S (R: relation S):
   converse (square R) ≡ square (converse R).
 Proof. cbv. firstorder. Qed.
-
-

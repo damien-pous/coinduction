@@ -291,7 +291,7 @@ solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
     decl R NR _,
     arity S A N,
     std.assert! (N = 2) "not a binary relation",
-    BHT = {{Symmetrical converse lp:B lp:H}},
+    BHT = {{Symmetrical mconverse lp:B lp:H}},
     type.check BHT {{Prop}}, % this line is required for otherwise elaborate-skeleton below loops
     debug.say "checking that B is symmetric",
     std.assert-ok! (coq.elaborate-skeleton _ BHT BH)

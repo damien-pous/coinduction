@@ -1,7 +1,7 @@
 
 (** * tests for the exported tactics *)
 
-Require Import all.
+From Coinduction Require Import all.
 Import CoindNotations.
 
 Section s.

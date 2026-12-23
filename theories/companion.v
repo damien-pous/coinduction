@@ -8,7 +8,7 @@
 *)
 
 From PartialOrders Require Export lattice.
-Require Export lattice.
+From Coinduction Require Export lattice.
 From Stdlib Require Classical.      (* only for distributivity of the companion *)
 Set Implicit Arguments.
 Unset Strict Implicit.

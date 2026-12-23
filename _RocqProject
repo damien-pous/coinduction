@@ -1,6 +1,8 @@
 -arg -w -arg -undo-batch-mode
 -arg -w -arg -rewrite-rw
 
+# -R ../partial-orders/theories/ PartialOrders
+--rocq-package rocq-coinduction
 -R theories/ Coinduction
 
 theories/lattice.v
