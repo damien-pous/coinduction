@@ -52,7 +52,7 @@ Section s.
     accumulate as [H''' H''''].
   Abort.
 
-  Abbreviation b' := (symmetrise converse s).
+  Abbreviation b' := (symmetrise s).
   Goal forall n m, gfp b' n m.
   Proof.
     coinduction R H.
@@ -82,6 +82,16 @@ Section s.
     coinduction R H.
     Fail symmetric.             (* duly failing: s is not a symmetric function *)
   Abort.  
+
+  Program Let b'' := mfun R => fun x y => s R x y /\ s (converse R) y x.
+  Next Obligation. change (Proper (leq ==> leq) b'). typeclasses eauto. Qed.
+  Goal forall n m, gfp b'' n m.
+  Proof.
+    coinduction R H.
+    Fail symmetric.
+    have S: Symmetrical b'' s by [].
+    symmetric. 
+  Abort.  
   
 End s.
 
@@ -89,7 +99,7 @@ End s.
     with the user's bound names, and a plain relation type *)
 Section sym_names.
   Variable s : mon (nat -> nat -> Prop).
-  Abbreviation b' := (symmetrise converse s).
+  Let b' := (symmetrise s).
   Goal forall n m, gfp b' (n+m) (m+n).
   Proof.
     coinduction R H.
@@ -317,7 +327,7 @@ Section shadow.
     apply Hb.
   Qed.
 
-  Abbreviation b' := (symmetrise converse s).
+  Abbreviation b' := (symmetrise s).
   Goal forall n m, gfp b' n m.
   Proof.
     specialize (HP 0).

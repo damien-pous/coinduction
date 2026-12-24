@@ -329,7 +329,7 @@ End s3.
 (** * Symmetry arguments *)
 
 Section symmetry.
- Context {X: CompleteLattice.type} {i: mon X} {I: Involution i} {b s: mon X} {H: Symmetrical i b s}.
+ Context {X: CompleteLattice.type} {i: mon X} {I: Involution i} {b s: mon X} (H: b ≡ cap s (i ∘ s ∘ i)).
  Abbreviation B := (B b).
  Abbreviation T := (T b).
  Abbreviation t := (t b).
@@ -338,14 +338,14 @@ Section symmetry.
 
  (** [i] is compatible and thus below [t] *)
  Lemma invol_t: i <= t.
- Proof. apply: leq_t. exact/invol_compat. Qed.
+ Proof. apply: leq_t. exact/invol_compat/H. Qed.
 
  (** reasoning by symmetry at the first level *)
  Proposition by_symmetry x y: i x <= x -> x <= s (t y) -> x <= bt y.
  Proof.
    have it: i ∘ t ≡ t. apply: antisym'. 2: by apply Switch.
    apply: ft_t. exact/invol_t. 
-   intros Hx Hxy. rewrite /bt/= (symmetrical _) mcap. apply: leq_cap=>//=.
+   intros Hx Hxy. rewrite /bt/= (H _) mcap. apply: leq_cap=>//=.
    apply switch. rewrite Hx Hxy. by rewrite -> (it y).
  Qed. 
 
@@ -354,11 +354,11 @@ Section symmetry.
  Proposition by_Symmetry (f g: mon X): compat i f -> f ∘ b <= s ∘ (T g) -> f ∘ b <= bT g.
  Proof.
    move=>/compat_if_fi Hf Hfg. 
-   rewrite /bT {2}(@symmetrical _ _ _ _ H).
+   rewrite /bT {2}H.
    rewrite mcap_o. apply: leq_cap=>//.
    change (f ∘ b <= i ∘ (s ∘ i ∘ T g)). rewrite -Switch//. 
    rewrite compA Hf.
-   rewrite -compA invol_compat. 
+   rewrite -compA invol_compat. exact/H. 
    rewrite compA Hfg. 
    have iT: i <= T g. rewrite {1}invol_t; exact/t_T.
    rewrite {1}iT. rewrite -compA TT_T.

@@ -92,15 +92,13 @@ Arguments converse {_} _ _ _/.
 Section symmetry.
   
  (** when the function [b] is derived from a function [s] and an involution, we get symmetry arguments *)
- Context {X: meetSemiLattice.type} {i b s: mon X} {I: Involution i}.
-  
- Class Symmetrical := symmetrical: b ≡ cap s (i ∘ s ∘ i).
- Context {H: Symmetrical}.
+ Context {X: meetSemiLattice.type} {i b s: mon X} {I: Involution i}.  
+ Hypothesis H: b ≡ cap s (i ∘ s ∘ i).
 
  (** [i] is compatible  *)
  Lemma invol_compat: compat b i.
  Proof.
-   rewrite symmetrical.
+   rewrite H.
    rewrite o_mcap 2!compA invol.
    rewrite mcap_o -2!compA invol.
    by rewrite capC. 
@@ -109,24 +107,32 @@ Section symmetry.
  (** reasoning by symmetry on plain post-fixpoints *)
  Proposition symmetric_pfp x: i x <= x -> x <= s x -> x <= b x.
  Proof.
-   intros ix sx. rewrite (symmetrical _) mcap. apply: leq_cap=>//=. 
+   intros ix sx. rewrite (H _) mcap. apply: leq_cap=>//=. 
    apply/switch. rewrite {1}ix. apply switch in ix. by rewrite -ix. 
  Qed.
 
 End symmetry.
-Arguments Symmetrical {_}.
-Hint Mode Symmetrical + - + -: typeclass_instances.
+
+Class Symmetrical {A} (b s: relation A -> relation A) :=
+  symmetrical: b ≡ cap s (converse ∘ s ∘ converse).
+Hint Mode Symmetrical + + -: typeclass_instances.
 
 (** obvious instance of [Symmetrical] (default) *)
-Section s.
-Context {X: meetSemiLattice.type}.
-Definition symmetrise (i s: X -> X): X -> X := cap s (i ∘ s ∘ i).
-(* TOFIX slow and HB bug: setoid_morphism/po_morphism.on fail *)
-HB.instance Definition _ (i s: X -eqv-> X) := setoid_morphism.copy (symmetrise i s) (cap s (i ∘ s ∘ i)).
-HB.instance Definition _ (i s: X -mon-> X) := po_morphism.copy (symmetrise i s) (cap s (i ∘ s ∘ i)).
-#[export] Instance symmetrical_from_def (i s: mon X): Symmetrical i (symmetrise i s) s.
+Definition symmetrise {A} (s: relation A -> relation A): relation A -> relation A :=
+  cap s (converse ∘ s ∘ converse).
+#[export] Instance symmetrical_from_def {A} s: @Symmetrical A (symmetrise s) s.
 Proof. done. Qed.
-End s.
+(* TOREPORT(HB): below, {setoid_morphism,po_morphism}.on should suffice but fail,
+   and using the following two variants results in super long Require Import later on *)
+(* HB.instance Definition _ A (s: relation A -eqv-> relation A) := setoid_morphism.copy (symmetrise s)  (cap s (converse ∘ s ∘ converse)). *)
+(* HB.instance Definition _ A (s: relation A -mon-> relation A) := po_morphism.copy (symmetrise s)  (cap s (converse ∘ s ∘ converse)). *)
+Lemma symmetrise_eqv {A} (s: relation A -eqv-> relation A): Proper (eqv ==> eqv) (symmetrise s).
+Proof. move=>R S H x y. apply: cap_eqv. exact: (extensional s H). exact: (extensional s (extensional mconverse H)). Qed.
+HB.instance Definition _ A (s: relation A -eqv-> relation A) := isExtensional.Build _ _ (symmetrise s)  (symmetrise_eqv s).
+Lemma symmetrise_leq {A} (s: relation A -mon-> relation A): Proper (leq ==> leq) (symmetrise s).
+Proof. move=>R S H x y. apply: cap_leq. exact: (monotone s H). exact: (monotone s (monotone mconverse H)). Qed.
+HB.instance Definition _ A (s: relation A -mon-> relation A) := isMonotone.Build _ _ (symmetrise s)  (symmetrise_leq s).
+
 
 (** ** squaring function *)
 Definition square {A}: relation A -> relation A :=

@@ -92,13 +92,13 @@ Section s.
 
   Section sym.
     
-   Context {s: mon (relation A)} {I: Symmetrical converse b s}.
+   Context {s: mon (relation A)} {I: Symmetrical b s}.
 
    Section s.
     Variable R: Chain b.
   
     Lemma Sym_converse: converse `R ≡ `R.
-    Proof. exact: invol_chain. Qed.
+    Proof. exact: converse_chain. Qed.
   
     Lemma Sym_biff x y: b `R x y <-> s `R x y /\ s `R y x.
     Proof. exact (symmetrical_chain (x:=R) x y). Qed.

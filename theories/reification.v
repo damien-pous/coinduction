@@ -381,7 +381,7 @@ Section sym.
     - by rewrite converse_cup IHP1 IHP2.
   Qed.
   
-  Proposition by_symmetry (P: T0 A2) {b s: mon (A -> A -> Prop)} {S: Symmetrical converse b s} (R: Chain b)
+  Proposition by_symmetry (P: T0 A2) {b s: mon (relation A)} {S: Symmetrical b s} (R: Chain b)
     (C: eval0 P <= eval0 (converse0 P)) (H: P (s `R)): P (b `R).
   Proof.
     rewrite eval_rel0. 

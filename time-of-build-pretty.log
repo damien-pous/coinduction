@@ -1,13 +1,13 @@
     Time |  Peak Mem | File Name            
 --------------------------------------------
-0m17.55s | 743992 ko | Total Time / Peak Mem
+0m13.80s | 723324 ko | Total Time / Peak Mem
 --------------------------------------------
-0m03.89s | 485552 ko | companion.vo         
-0m03.30s | 715700 ko | lattice.vo           
-0m02.93s | 743992 ko | tests.vo             
-0m01.81s | 715004 ko | rel.vo               
-0m01.60s | 488668 ko | reification.vo       
-0m01.40s | 708540 ko | tower.vo             
-0m01.31s | 680724 ko | all.vo               
-0m01.28s | 590828 ko | tactics.vo           
+0m03.87s | 485904 ko | companion.vo         
+0m02.78s | 723324 ko | lattice.vo           
+0m02.16s | 496692 ko | tests.vo             
+0m01.57s | 490048 ko | reification.vo       
+0m01.04s | 471568 ko | rel.vo               
+0m00.99s | 466804 ko | tower.vo             
+0m00.71s | 457336 ko | tactics.vo           
+0m00.65s | 458532 ko | all.vo               
 0m00.03s |  14820 ko | .RocqMakefile.d      

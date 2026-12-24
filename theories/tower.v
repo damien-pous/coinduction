@@ -106,18 +106,13 @@ Qed.
 
 Section symmetry.
   
- (** when the function [b] is derived from a function [s] and an involution, we get symmetry arguments *)
- Context {X: CompleteLattice.type} {i b s: mon X} {I: Involution i} {H: Symmetrical i b s}.
+ Context {A} {b s: mon (relation A)} {H: Symmetrical b s}.
 
- (** thus fixes all elements in the chain *)
- Lemma invol_chain (x: Chain b): i `x ≡ `x.
- Proof. exact/invol_fixed/compat_chain/invol_compat. Qed.
+ Lemma converse_chain (x: Chain b): converse `x ≡ `x.
+ Proof. exact/invol_fixed/compat_chain/invol_compat/H. Qed.
 
  (** whence a simpler definition of [b] on the chain *)
- Lemma symmetrical_chain {x: Chain b}: b `x ≡ cap (s `x) (i (s `x)).
- Proof.
-   rewrite (symmetrical _) mcap.
-   apply:cap_eqv=>//=. by rewrite invol_chain.
- Qed.
+ Lemma symmetrical_chain {x: Chain b}: b `x ≡ cap (s `x) (converse (s `x)).
+ Proof. rewrite (symmetrical _). apply:cap_eqv=>//=. by rewrite converse_chain. Qed.
 
 End symmetry.
