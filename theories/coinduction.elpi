@@ -3,6 +3,18 @@
 func type.check term -> term.
 type.check R T :- std.assert-ok! (coq.typecheck R T) "given constr does not typecheck".
 
+%% elaborate a ground term of a given type
+pred elaborate-ground i:term, o:term, o:term.
+elaborate-ground RawT E Ty :-
+  coq.elaborate-skeleton RawT Ty E Diag,
+  (Diag = ok ; Diag = error Msg, coq.error "failed proving that the function is symmetric:" Msg),
+  (ground_term E, ! ; coq.error "failed getting a ground proof of symmetry for the function:" {coq.term->string E}).
+
+%% check that a term is ground and raises an error otherwise
+func ensure-ground string, term ->.
+ensure-ground _ T :- ground_term T, !.
+ensure-ground M _ :- coq.error M.
+
 %% debugging flag
 pred verbose .
 verbose :- coq.option.get ["Coinduction_verbose"] (coq.option.bool tt).
@@ -292,10 +304,11 @@ solve (goal _ _ P _ [str "by_symmetry", trm R] as G) G' :- !,
     arity S A N,
     std.assert! (N = 2) "not a binary relation",
     BHT = {{Symmetrical mconverse lp:B lp:H}},
-    type.check BHT {{Prop}}, % this line is required for otherwise elaborate-skeleton below loops
     debug.say "checking that B is symmetric",
-    std.assert-ok! (coq.elaborate-skeleton _ BHT BH)
-       "the gfp is not defined through a symmetric function",
+    type.check BHT {{Prop}}, % this line is required for otherwise elaborate-skeleton below loops
+    debug.say "starting typeclass resolution",
+    coq.elaborate-skeleton _ BHT BH ok,
+    ensure-ground "the gfp is not defined through a symmetric function" BH,
     debug.say "reifying the goal",
     reify A N {{lp:B' `lp:R}} P (r0 C),
     debug.check "C" C {{T0 lp:A}},

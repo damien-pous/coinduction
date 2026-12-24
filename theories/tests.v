@@ -76,6 +76,13 @@ Section s.
     coinduction R H.
     symmetric. 
   Abort.
+
+  Goal forall n m, gfp s n m.
+  Proof.
+    coinduction R H.
+    Fail symmetric.             (* duly failing: s is not a symmetric function *)
+  Abort.  
+  
 End s.
 
 (** [symmetric] states the symmetry requirement in a user-friendly way:

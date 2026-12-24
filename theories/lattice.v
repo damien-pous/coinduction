@@ -115,21 +115,26 @@ Section symmetry.
 
 End symmetry.
 Arguments Symmetrical {_}.
+Hint Mode Symmetrical + - + -: typeclass_instances.
 
 (** obvious instance of [Symmetrical] (default) *)
-Section symmetry.  
- Context {X: meetSemiLattice.type} {i s: mon X}.
- Definition symmetrise: mon X := cap s (i ∘ s ∘ i).
- #[export] Instance symmetrical_from_def: Symmetrical i symmetrise s.
- Proof. done. Qed.
-End symmetry.
-Arguments symmetrise {_}.
-
+Section s.
+Context {X: meetSemiLattice.type}.
+Definition symmetrise (i s: X -> X): X -> X := cap s (i ∘ s ∘ i).
+(* TOFIX slow and HB bug: setoid_morphism/po_morphism.on fail *)
+HB.instance Definition _ (i s: X -eqv-> X) := setoid_morphism.copy (symmetrise i s) (cap s (i ∘ s ∘ i)).
+HB.instance Definition _ (i s: X -mon-> X) := po_morphism.copy (symmetrise i s) (cap s (i ∘ s ∘ i)).
+#[export] Instance symmetrical_from_def (i s: mon X): Symmetrical i (symmetrise i s) s.
+Proof. done. Qed.
+End s.
 
 (** ** squaring function *)
-Program Definition square {A}: mon (relation A) :=
-  mfun R => fun x y => exists2 z, R x z & R z y.
-Next Obligation. cbv. firstorder. Qed. 
+Definition square {A}: relation A -> relation A :=
+  fun R => fun x y => exists2 z, R x z & R z y.
+Lemma square_leq {A}: Proper (leq ==> leq) (@square A).
+Proof. cbv. firstorder. Qed.
+HB.instance Definition _ A := isMonotone.Build _ _ (@square A) square_leq.
+Definition msquare {A}: mon (relation A) := square. 
 
 Lemma converse_square S (R: relation S):
   converse (square R) ≡ square (converse R).
